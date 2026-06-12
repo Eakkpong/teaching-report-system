@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - ระบบรายงานการสอน</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="sidebar-container"></div>
+
+<div class="main-content">
+    <div id="topbar-container"></div>
+
+    <div class="content-area">
+        <div class="stats-grid" id="statsGrid">
+            <div class="loading"><div class="spinner"></div>กำลังโหลดข้อมูล...</div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">📚 รายวิชาที่สอน - ภาพรวม</span>
+                <a href="subjects.html" class="btn btn-primary btn-sm">
+                    <i class="fas fa-arrow-right"></i> ดูทั้งหมด
+                </a>
+            </div>
+            <div id="subjectOverview">
+                <div class="loading"><div class="spinner"></div>กำลังโหลด...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="config.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', async () => {
+    // ใช้ฟังก์ชันรวมศูนย์จาก config.js
+    const user = await initPage('home', 'ระบบรายงานการสอน วิทยาลัยชุมชนสมุทรสาคร');
+    if (!user) return; 
+
+    await loadDashboard();
+});
+
+async function loadDashboard() {
+    try {
+        const { data: subjects, error: subErr } = await db.from('teaching_assignments').select('*').eq('instructor_name', currentUser.full_name);
+        if (subErr) throw subErr;
+
+        const { data: reports, error: repErr } = await db.from('teaching_reports').select('id, subject_id, session_number, status, teaching_date').eq('instructor_id', currentUser.id).eq('status', 'submitted');
+        if (repErr) throw repErr;
+
+        const subjectList  = subjects || [];
+        const reportList   = reports  || [];
+        const totalSess    = subjectList.length * 15;
+        const doneSess     = reportList.length;
+        const remainSess   = totalSess - doneSess;
+        const pct          = totalSess > 0 ? Math.round((doneSess / totalSess) * 100) : 0;
+
+        document.getElementById('statsGrid').innerHTML = `
+            <div class="stat-card">
+                <div class="stat-icon" style="background:linear-gradient(135deg,#1e3a5f,#2d6a9f)">📚</div>
+                <div class="stat-info"><h3>${subjectList.length}</h3><p>รายวิชาที่สอน</p></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:linear-gradient(135deg,#1a8c6c,#27ae60)">✅</div>
+                <div class="stat-info"><h3>${doneSess}</h3><p>รายงานแล้ว</p></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:linear-gradient(135deg,#c0392b,#e74c3c)">⏳</div>
+                <div class="stat-info"><h3>${remainSess}</h3><p>ยังไม่ได้รายงาน</p></div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon" style="background:linear-gradient(135deg,#d68910,#f39c12)">📊</div>
+                <div class="stat-info"><h3>${pct}%</h3><p>ความสมบูรณ์</p></div>
+            </div>
+        `;
+
+        if (subjectList.length === 0) {
+            document.getElementById('subjectOverview').innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">📭</div>
+                    <h3>ไม่พบรายวิชาที่ได้รับมอบหมาย</h3>
+                    <p>หากคุณมีสอน กรุณาติดต่อผู้ดูแลระบบเพื่อตรวจสอบความถูกต้อง</p>
+                </div>`;
+            return;
+        }
+
+        let html = '';
+        subjectList.forEach(sub => {
+            const subReports = reportList.filter(r => r.subject_id === sub.id);
+            const done = subReports.length;
+            const pct2 = Math.round((done / 15) * 100);
+            html += `
+                <div style="display:flex; align-items:center; gap:15px; padding:14px 0; border-bottom:1px solid #f0f4f8;">
+                    <div style="flex:1; min-width:0;">
+                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                            <span class="subject-code">${sub.subject_code}</span>
+                            <span style="font-weight:600; color:#1e3a5f;">${sub.subject_name}</span>
+                        </div>
+                        <div style="font-size:13px; color:#888; margin-top:4px;">
+                            ${sub.section_group} | ${sub.major}
+                        </div>
+                        <div class="progress-bar" style="margin-top:8px;">
+                            <div class="progress-fill" style="width:${pct2}%"></div>
+                        </div>
+                    </div>
+                    <div style="text-align:center; min-width:70px;">
+                        <div style="font-size:22px; font-weight:700; color:${pct2===100 ? '#27ae60' : '#2d6a9f'}">
+                            ${done}/15
+                        </div>
+                        <div style="font-size:12px; color:#888;">ครั้ง</div>
+                    </div>
+                </div>`;
+        });
+        document.getElementById('subjectOverview').innerHTML = html;
+
+    } catch (err) {
+        document.getElementById('statsGrid').innerHTML = `<div class="alert alert-danger">❌ โหลดข้อมูลไม่สำเร็จ: ${err.message}</div>`;
+    }
+}
+</script>
+</body>
+</html>

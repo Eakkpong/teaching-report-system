@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รายงานของฉัน - ระบบรายงานการสอน</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="sidebar-container"></div>
+
+<div class="main-content">
+    <div id="topbar-container"></div>
+    
+    <div class="content-area">
+        <div class="card">
+            <div class="card-header"><span class="card-title">🕒 รายงานที่ส่งแล้วทั้งหมด</span></div>
+            <div id="alertBox"></div>
+            <div class="table-wrap">
+                <table id="reportsTable">
+                    <thead><tr><th>วันที่สอน</th><th>วิชา</th><th style="text-align:center;">ครั้งที่</th><th>หัวข้อที่สอน</th><th style="text-align:center;">วันที่บันทึก</th><th style="text-align:center;">จัดการ</th></tr></thead>
+                    <tbody id="reportsList"><tr><td colspan="6" class="loading"><div class="spinner"></div>กำลังโหลดข้อมูล...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="viewModal">
+    <div class="modal">
+        <div class="modal-header">
+            <div class="modal-title">📄 รายละเอียดรายงานการสอน</div>
+            <button class="modal-close" onclick="document.getElementById('viewModal').classList.remove('show')">✕</button>
+        </div>
+        <div class="modal-body" id="viewContent"></div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="document.getElementById('viewModal').classList.remove('show')"><i class="fas fa-times"></i> ปิด</button>
+            <button class="btn btn-info" id="dlPdfBtn" onclick="reDownloadPDF()"><i class="fas fa-file-pdf"></i> ดาวน์โหลด PDF อีกครั้ง</button>
+        </div>
+    </div>
+</div>
+
+<script src="config.js"></script>
+<script src="pdf-utils.js"></script> <script>
+let reportsData = []; let subjectsData = []; let viewingReport = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await initPage('reports', '📄 ประวัติรายงานการสอนของฉัน');
+    if (!user) return;
+    await loadHistory();
+});
+
+// ฟังก์ชันเดิมของคุณคงไว้... (loadHistory, renderTable, deleteReport, viewReport, showAlert)
+async function loadHistory() {
+    document.getElementById('reportsList').innerHTML = '<tr><td colspan="6" class="loading"><div class="spinner"></div>กำลังโหลดข้อมูล...</td></tr>';
+    try {
+        const { data: reps, error: err1 } = await db.from('teaching_reports').select('*').eq('instructor_id', currentUser.id).order('teaching_date', { ascending: false });
+        if (err1) throw err1;
+        const { data: subs, error: err2 } = await db.from('teaching_assignments').select('*').eq('instructor_name', currentUser.full_name);
+        if (err2) throw err2;
+        reportsData = reps || []; subjectsData = subs || [];
+        renderTable();
+    } catch (error) { document.getElementById('reportsList').innerHTML = `<tr><td colspan="6" style="text-align:center; color:red;">❌ เกิดข้อผิดพลาด: ${error.message}</td></tr>`; }
+}
+
+function renderTable() {
+    const tbody = document.getElementById('reportsList');
+    if (reportsData.length === 0) { tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">📭</div><h3>ยังไม่มีประวัติการรายงาน</h3></div></td></tr>`; return; }
+    let html = '';
+    reportsData.forEach(rep => {
+        const sub = subjectsData.find(s => s.id === rep.subject_id);
+        const subName = sub ? `${sub.subject_code} ${sub.subject_name}` : '<span style="color:red">ไม่พบวิชา</span>';
+        const teachDate = new Date(rep.teaching_date).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:'numeric' });
+        const submitDate = new Date(rep.submitted_at || rep.created_at).toLocaleDateString('th-TH', { day:'numeric', month:'short' });
+        html += `<tr><td><strong>${teachDate}</strong></td><td><div style="font-weight:600; color:#1e3a5f;">${subName}</div><div style="font-size:12px; color:#888;">${sub ? sub.section_group : ''}</div></td><td style="text-align:center;"><span class="badge badge-primary">ครั้งที่ ${rep.session_number}</span></td><td>${rep.topic || '-'}</td><td style="text-align:center; font-size:13px; color:#666;">${submitDate}</td><td style="text-align:center;"><div style="display:flex; gap:5px; justify-content:center;"><button class="btn btn-sm btn-info" onclick="viewReport(${rep.id})" title="ดูรายละเอียด"><i class="fas fa-eye"></i></button><button class="btn btn-sm btn-danger" onclick="deleteReport(${rep.id})" title="ลบรายงานนี้"><i class="fas fa-trash"></i></button></div></td></tr>`;
+    });
+    tbody.innerHTML = html;
+}
+
+async function deleteReport(id) {
+    if (!confirm('⚠️ คุณแน่ใจหรือไม่ที่จะลบรายงานนี้?')) return;
+    try { const { error } = await db.from('teaching_reports').delete().eq('id', id); if (error) throw error; showAlert('success', '✅ ลบรายงานสำเร็จแล้ว'); await loadHistory(); } catch (err) { showAlert('danger', '❌ ไม่สามารถลบได้: ' + err.message); }
+}
+
+function viewReport(reportId) {
+    const report = reportsData.find(r => r.id === reportId); if (!report) return;
+    const sub = subjectsData.find(s => s.id === report.subject_id); viewingReport = report;
+    const fmt = (v) => v || '-'; const fmtDate = (d) => d ? new Date(d).toLocaleDateString('th-TH', { dateStyle: 'long' }) : '-'; const fmtTime = (t) => t ? t.substring(0, 5) : '-';
+    document.getElementById('viewContent').innerHTML = `
+        <div class="info-box"><div class="info-title">${fmt(sub?.subject_code)} ${fmt(sub?.subject_name)}</div><div class="info-sub">ครั้งที่ ${report.session_number}/15 | กลุ่ม: ${fmt(sub?.section_group)} | สาขา: ${fmt(sub?.major)}</div></div>
+        <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:15px;">
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;width:35%;border:1px solid #eee;">📅 วันที่สอน</td><td style="padding:8px;border:1px solid #eee;">${fmtDate(report.teaching_date)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">⏰ เวลา</td><td style="padding:8px;border:1px solid #eee;">${fmtTime(report.start_time)} – ${fmtTime(report.end_time)} น.</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">👥 จำนวนนักศึกษา</td><td style="padding:8px;border:1px solid #eee;">${report.student_count || 0} คน</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">📖 บท/หน่วย</td><td style="padding:8px;border:1px solid #eee;">${fmt(report.chapter)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">📝 หัวข้อที่สอน</td><td style="padding:8px;border:1px solid #eee;font-weight:600;">${fmt(report.topic)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">🎯 วิธีการสอน</td><td style="padding:8px;border:1px solid #eee;">${fmt(report.teaching_method)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;vertical-align:top;">📋 สรุปเนื้อหา</td><td style="padding:8px;border:1px solid #eee;white-space:pre-wrap;">${fmt(report.summary)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;vertical-align:top;">⚠️ ปัญหาที่พบ</td><td style="padding:8px;border:1px solid #eee;white-space:pre-wrap;">${fmt(report.problems)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;vertical-align:top;">✅ แนวทางแก้ไข</td><td style="padding:8px;border:1px solid #eee;white-space:pre-wrap;">${fmt(report.solutions)}</td></tr>
+        </table>
+        ${(report.image1_url || report.image2_url) ? `<div style="margin-top:15px;"><div style="font-weight:700;color:#1e3a5f;margin-bottom:10px;">📷 ภาพประกอบการสอน</div><div style="display:flex;gap:12px;flex-wrap:wrap;">${report.image1_url ? `<div style="flex:1;min-width:150px;text-align:center;"><img src="${report.image1_url}" style="max-width:100%;max-height:200px; border-radius:8px;border:1px solid #ddd;cursor:pointer;" onclick="window.open('${report.image1_url}','_blank')"></div>` : ''}${report.image2_url ? `<div style="flex:1;min-width:150px;text-align:center;"><img src="${report.image2_url}" style="max-width:100%;max-height:200px; border-radius:8px;border:1px solid #ddd;cursor:pointer;" onclick="window.open('${report.image2_url}','_blank')"></div>` : ''}</div></div>` : ''}
+    `;
+    document.getElementById('viewModal').classList.add('show');
+}
+function showAlert(type, msg) { const box = document.getElementById('alertBox'); box.innerHTML = `<div class="alert alert-${type}">${msg}</div>`; setTimeout(() => box.innerHTML = '', 4000); }
+
+// 📌 ใช้ฟังก์ชันสร้าง PDF จากไฟล์ส่วนกลาง (สั้นลงเยอะมาก)
+async function reDownloadPDF() {
+    if (!viewingReport) return;
+    const sub = subjectsData.find(s => s.id === viewingReport.subject_id);
+    if (!sub) return;
+
+    const btn = document.getElementById('dlPdfBtn');
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสร้าง...';
+
+    const htmlStr = getReportPDFTemplate(viewingReport, sub, currentUser.full_name);
+    await exportPDF(htmlStr, `รายงาน_${sub.subject_code}_ครั้งที่${viewingReport.session_number}.pdf`);
+
+    btn.innerHTML = '<i class="fas fa-file-pdf"></i> ดาวน์โหลด PDF อีกครั้ง';
+}
+</script>
+</body>
+</html>

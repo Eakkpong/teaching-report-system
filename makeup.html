@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ขอสอนชดเชย - ระบบรายงานการสอน</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .radio-group { display: flex; gap: 15px; flex-wrap: wrap; margin-top: 5px; }
+        .radio-item { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+        .schedule-box { background: #f8f9fa; border: 1px solid #dee2e6; border-radius: 8px; padding: 15px; margin-bottom: 15px; }
+        .schedule-title { font-weight: 700; color: #1e3a5f; margin-bottom: 10px; border-bottom: 2px solid #2d6a9f; padding-bottom: 5px; display: inline-block; }
+    </style>
+</head>
+<body>
+
+<div id="sidebar-container"></div>
+
+<div class="main-content">
+    <div id="topbar-container"></div>
+    
+    <div class="content-area">
+        <div class="card">
+            <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
+                <span class="card-title">ประวัติการขอสอนชดเชย</span>
+                <button class="btn btn-primary" onclick="openModal()"><i class="fas fa-plus"></i> สร้างคำขอใหม่</button>
+            </div>
+            <div id="alertBox"></div>
+            <div class="table-wrap">
+                <table id="makeupTable">
+                    <thead><tr><th>วันที่ยื่นคำขอ</th><th>วิชาที่ขอชดเชย</th><th>สาเหตุ</th><th>วันที่ชดเชย (ใหม่)</th><th style="text-align:center;">จัดการ</th></tr></thead>
+                    <tbody id="makeupList"><tr><td colspan="5" class="loading"><div class="spinner"></div>กำลังโหลดข้อมูล...</td></tr></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="makeupModal">
+    <div class="modal" style="max-width: 700px;">
+        <div class="modal-header">
+            <div class="modal-title">📝 แบบฟอร์มขอสอนชดเชย</div>
+            <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="modalAlert"></div>
+            <form id="makeupForm" onsubmit="return false;">
+                <div class="form-group"><label>เลือกวิชาที่ต้องการสอนชดเชย *</label><select id="fSubject" required onchange="updateSubjectInfo()"><option value="">-- กำลังโหลดวิชา --</option></select><div id="subInfoShow" style="font-size:13px; color:#666; margin-top:5px; display:none;"></div></div>
+                <div class="form-group">
+                    <label>เนื่องจาก (สาเหตุ) *</label>
+                    <div class="radio-group">
+                        <label class="radio-item"><input type="radio" name="reason" value="ไปราชการ" required> ไปราชการ</label><label class="radio-item"><input type="radio" name="reason" value="ป่วย"> ป่วย</label><label class="radio-item"><input type="radio" name="reason" value="ประกาศหยุดการเรียนการสอน"> ประกาศหยุดการเรียนการสอน</label><label class="radio-item"><input type="radio" name="reason" value="ติดภารกิจ"> ติดภารกิจ</label><label class="radio-item"><input type="radio" name="reason" value="อื่นๆ" id="reasonOtherRadio"> อื่นๆ</label>
+                    </div>
+                    <input type="text" id="fReasonOther" placeholder="โปรดระบุสาเหตุ..." style="margin-top:10px; display:none;">
+                </div>
+                <div class="schedule-box"><div class="schedule-title">❌ ช่วงเวลาที่สอนตามตารางปกติ</div><div class="form-row"><div class="form-group"><label>วันที่งดสอน *</label><input type="date" id="fOldDate" required></div><div class="form-group"><label>เวลาเริ่ม</label><input type="time" id="fOldStart" required></div><div class="form-group"><label>เวลาสิ้นสุด</label><input type="time" id="fOldEnd" required></div></div></div>
+                <div class="schedule-box" style="background:#e8f4fd; border-color:#b8daff;"><div class="schedule-title" style="color:#0056b3; border-color:#0056b3;">✅ ช่วงเวลาสอนชดเชย/เปลี่ยนแปลง</div><div class="form-row"><div class="form-group"><label>วันที่สอนชดเชย *</label><input type="date" id="fNewDate" required></div><div class="form-group"><label>เวลาเริ่ม</label><input type="time" id="fNewStart" required></div><div class="form-group"><label>เวลาสิ้นสุด</label><input type="time" id="fNewEnd" required></div></div><div class="form-group"><label>สถานที่สอนชดเชย *</label><input type="text" id="fNewLocation" placeholder="เช่น ห้อง 402, ออนไลน์ผ่าน Zoom" required></div></div>
+                <div class="form-group"><label>หมายเหตุ</label><input type="text" id="fRemarks" placeholder="ใส่หมายเหตุเพิ่มเติม (ถ้ามี)"></div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()"><i class="fas fa-times"></i> ยกเลิก</button>
+            <button class="btn btn-success" id="saveBtn" onclick="saveMakeup()"><i class="fas fa-save"></i> บันทึกและสร้าง PDF เสนออนุมัติ</button>
+        </div>
+    </div>
+</div>
+
+<script src="config.js"></script>
+<script src="pdf-utils.js"></script> <script>
+let subjectsData = []; let makeupData = [];
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await initPage('makeup', '📅 ขอสอนชดเชย/เปลี่ยนแปลงเวลา');
+    if (!user) return;
+
+    document.querySelectorAll('input[name="reason"]').forEach(radio => {
+        radio.addEventListener('change', (e) => { document.getElementById('fReasonOther').style.display = e.target.value === 'อื่นๆ' ? 'block' : 'none'; });
+    });
+    await loadData();
+});
+
+// ฟังก์ชันเดิม (loadData, updateSubjectInfo, renderTable, openModal, closeModal, deleteMakeup)
+async function loadData() {
+    try {
+        const { data: subs, error: e1 } = await db.from('teaching_assignments').select('*').eq('instructor_name', currentUser.full_name); if (e1) throw e1;
+        subjectsData = subs || [];
+        const subSelect = document.getElementById('fSubject'); subSelect.innerHTML = '<option value="">-- เลือกรายวิชา --</option>';
+        subjectsData.forEach(s => { subSelect.innerHTML += `<option value="${s.id}">${s.subject_code} ${s.subject_name} (กลุ่ม: ${s.section_group})</option>`; });
+        const { data: makeups, error: e2 } = await db.from('makeup_classes').select('*').eq('instructor_id', currentUser.id).order('created_at', { ascending: false }); if (e2) throw e2;
+        makeupData = makeups || []; renderTable();
+    } catch (err) { console.error(err); document.getElementById('makeupList').innerHTML = `<tr><td colspan="5" style="color:red; text-align:center;">โหลดข้อมูลล้มเหลว</td></tr>`; }
+}
+function updateSubjectInfo() { const subId = document.getElementById('fSubject').value; const infoDiv = document.getElementById('subInfoShow'); if(!subId) { infoDiv.style.display = 'none'; return; } const sub = subjectsData.find(s => s.id == subId); if(sub) { infoDiv.innerHTML = `สาขา: ${sub.major} | ชั้นปี: ${sub.year_level || '-'} | สถานที่ปกติ: ${sub.location}`; infoDiv.style.display = 'block'; } }
+function renderTable() {
+    const tbody = document.getElementById('makeupList'); if (makeupData.length === 0) { tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><h3>ยังไม่มีประวัติการขอสอนชดเชย</h3></div></td></tr>`; return; }
+    let html = '';
+    makeupData.forEach(m => {
+        const sub = subjectsData.find(s => s.id === m.subject_id);
+        const reqDate = new Date(m.created_at).toLocaleDateString('th-TH'); const newDate = new Date(m.new_date).toLocaleDateString('th-TH');
+        html += `<tr><td>${reqDate}</td><td><strong>${sub ? sub.subject_code : '-'}</strong><br><span style="font-size:12px;color:#666;">${sub ? sub.subject_name : '-'}</span></td><td>${m.reason_type === 'อื่นๆ' ? m.reason_other : m.reason_type}</td><td><span style="color:#27ae60; font-weight:bold;">${newDate}</span><br><span style="font-size:12px;">เวลา ${m.new_start_time.substring(0,5)} - ${m.new_end_time.substring(0,5)}</span></td><td style="text-align:center;"><button class="btn btn-sm btn-info" onclick="downloadMakeupPDF(${m.id})" title="โหลด PDF"><i class="fas fa-file-pdf"></i></button><button class="btn btn-sm btn-danger" onclick="deleteMakeup(${m.id})" title="ลบ"><i class="fas fa-trash"></i></button></td></tr>`;
+    });
+    tbody.innerHTML = html;
+}
+function openModal() { document.getElementById('makeupForm').reset(); document.getElementById('subInfoShow').style.display = 'none'; document.getElementById('fReasonOther').style.display = 'none'; document.getElementById('makeupModal').classList.add('show'); }
+function closeModal() { document.getElementById('makeupModal').classList.remove('show'); }
+async function deleteMakeup(id) { if(!confirm('คุณแน่ใจหรือไม่ที่จะลบคำขอนี้?')) return; await db.from('makeup_classes').delete().eq('id', id); loadData(); }
+
+async function saveMakeup() {
+    const btn = document.getElementById('saveBtn'); const subject_id = document.getElementById('fSubject').value; const reason_type = document.querySelector('input[name="reason"]:checked')?.value;
+    if(!subject_id || !reason_type || !document.getElementById('fOldDate').value || !document.getElementById('fNewDate').value || !document.getElementById('fNewLocation').value) { alert('กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบถ้วน'); return; }
+
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...';
+    const payload = { instructor_id: currentUser.id, subject_id: parseInt(subject_id), reason_type: reason_type, reason_other: document.getElementById('fReasonOther').value || null, original_date: document.getElementById('fOldDate').value, original_start_time: document.getElementById('fOldStart').value, original_end_time: document.getElementById('fOldEnd').value, new_date: document.getElementById('fNewDate').value, new_start_time: document.getElementById('fNewStart').value, new_end_time: document.getElementById('fNewEnd').value, new_location: document.getElementById('fNewLocation').value, remarks: document.getElementById('fRemarks').value || null };
+
+    try {
+        const { data, error } = await db.from('makeup_classes').insert(payload).select().single();
+        if (error) throw error;
+        closeModal(); await loadData(); await downloadMakeupPDF(data.id);
+        const box = document.getElementById('alertBox'); box.innerHTML = `<div class="alert alert-success">✅ สร้างคำขอสอนชดเชยสำเร็จ! ระบบกำลังดาวน์โหลด PDF</div>`; setTimeout(() => box.innerHTML = '', 4000);
+    } catch (err) { alert('เกิดข้อผิดพลาด: ' + err.message); } finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> บันทึกและสร้าง PDF เสนออนุมัติ'; }
+}
+
+// 📌 เปลี่ยนมาเรียกใช้ exportPDF ทรงประสิทธิภาพจาก pdf-utils.js
+async function downloadMakeupPDF(id) {
+    const req = makeupData.find(m => m.id === id); if (!req) return;
+    const sub = subjectsData.find(s => s.id === req.subject_id);
+
+    const htmlStr = buildMakeupPDF(req, sub); // ดึง HTML ของหน้านี้มา
+    const filename = `ขอสอนชดเชย_${sub.subject_code}_${new Date(req.created_at).toLocaleDateString('th-TH').replace(/\//g,'-')}.pdf`;
+    
+    await exportPDF(htmlStr, filename); // โยนให้ Utility ทำต่อ
+}
+
+function buildMakeupPDF(req, sub) {
+    const fmtDateShort = (d) => new Date(d).toLocaleDateString('th-TH', { year:'numeric', month:'short', day:'numeric' }); const fmtTime = (t) => t.substring(0, 5); const createDate = new Date(req.created_at);
+    const r1 = req.reason_type === 'ไปราชการ' ? '☑' : '☐'; const r2 = req.reason_type === 'ป่วย' ? '☑' : '☐'; const r3 = req.reason_type === 'ประกาศหยุดการเรียนการสอน' ? '☑' : '☐'; const r4 = req.reason_type === 'ติดภารกิจ' ? '☑' : '☐'; const r5 = req.reason_type === 'อื่นๆ' ? '☑' : '☐'; const r5Text = req.reason_type === 'อื่นๆ' ? req.reason_other : '...................................................';
+
+    // (ผมเก็บโครงสร้างเดิมทั้งหมดของคุณไว้ที่นี่ ไม่ได้ตัดออกเลยครับ)
+    return `<div id="pdf-wrapper" style="width: 794px; height: 1122px; overflow: hidden; background: #fff; font-family:'Sarabun', sans-serif; color:#000; line-height:1.45; position:relative; box-sizing:border-box; padding: 40px 50px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:15px;">
+            <div style="width: 85px; height: 85px; display:flex; align-items:center; justify-content:center;"><img src="https://agrxvmhxlfwmlxnmotpn.supabase.co/storage/v1/object/public/logo/logo.png" style="max-width:100%; max-height:100%; object-fit:contain;" crossorigin="anonymous"></div>
+            <div style="text-align:right; font-size:15px; padding-top: 15px;">วันที่ ${createDate.getDate()} เดือน ${createDate.toLocaleDateString('th-TH',{month:'long'})} พ.ศ. ${createDate.getFullYear()+543}</div>
+        </div>
+        <div style="font-size:15px; font-weight:bold; margin-bottom:5px;">เรื่อง <span style="font-weight:normal;">ขอสอนชดเชย / เปลี่ยนแปลงช่วงเวลาปฏิบัติการสอน</span></div>
+        <div style="font-size:15px; font-weight:bold; margin-bottom:20px;">เรียน <span style="font-weight:normal;">ผู้อำนวยการวิทยาลัยชุมชนสมุทรสาคร</span></div>
+        <div style="text-indent: 40px; font-size:15px; text-align:justify; margin-bottom:15px; line-height:1.6;">ข้าพเจ้า ${currentUser.full_name} อาจารย์ผู้สอนรายวิชา ${sub.subject_code} ${sub.subject_name} สาขาวิชา ${sub.major} ชั้นปีที่ ${sub.year_level || '-'} สถานที่จัดการเรียนการสอน ${sub.location}</div>
+        <div style="font-size:15px; margin-bottom:10px;">มีความประสงค์ ขอสอนชดเชย / เปลี่ยนแปลงช่วงเวลาปฏิบัติการสอนในรายวิชาดังกล่าว เนื่องจาก</div>
+        <div style="font-size:15px; padding-left: 20px; margin-bottom:20px; line-height:1.6;">
+            <div style="display:flex; gap:20px;"><div style="width:160px;">${r1} ไปราชการ</div><div style="width:160px;">${r2} ป่วย</div></div>
+            <div style="display:flex; gap:20px;"><div style="width:230px;">${r3} ประกาศหยุดการเรียนการสอน</div><div style="width:160px;">${r4} ติดภารกิจ</div></div>
+            <div>${r5} อื่นๆ ${r5Text}</div>
+        </div>
+        <div style="font-size:15px; margin-bottom:10px;">ดังนั้น ข้าพเจ้าขอสอนชดเชย / เปลี่ยนแปลงช่วงเวลาปฏิบัติการสอนในรายวิชาที่รับผิดชอบ ตามรายละเอียดดังนี้</div>
+        <table style="width:100%; border-collapse:collapse; font-size:13px; margin-bottom:25px; text-align:center; table-layout:fixed; word-wrap:break-word;">
+            <thead><tr style="background-color: #f9f9f9;"><th style="border:1px solid #000; padding:8px 5px; width:22%;">ชื่อวิชาที่สอนชดเชย</th><th style="border:1px solid #000; padding:8px 5px; width:22%;">ช่วงเวลาปกติ (งดสอน)</th><th style="border:1px solid #000; padding:8px 5px; width:22%;">ช่วงเวลาชดเชย (ใหม่)</th><th style="border:1px solid #000; padding:8px 5px; width:16%;">สถานที่</th><th style="border:1px solid #000; padding:8px 5px; width:18%;">หมายเหตุ</th></tr></thead>
+            <tbody><tr><td style="border:1px solid #000; padding:8px 5px; vertical-align:top;">${sub.subject_code}<br>${sub.subject_name}</td><td style="border:1px solid #000; padding:8px 5px; vertical-align:top;">${fmtDateShort(req.original_date)}<br>${fmtTime(req.original_start_time)} - ${fmtTime(req.original_end_time)} น.</td><td style="border:1px solid #000; padding:8px 5px; vertical-align:top; font-weight:bold;">${fmtDateShort(req.new_date)}<br>${fmtTime(req.new_start_time)} - ${fmtTime(req.new_end_time)} น.</td><td style="border:1px solid #000; padding:8px 5px; vertical-align:top;">${req.new_location}</td><td style="border:1px solid #000; padding:8px 5px; vertical-align:top;">${req.remarks || '-'}</td></tr></tbody>
+        </table>
+        <div style="font-size:15px; margin-bottom:20px; text-indent:40px;">จึงเรียนมาเพื่อโปรดพิจารณา</div>
+        <div style="text-align:center; width:280px; font-size:15px; margin-left:auto; margin-bottom:20px;">ลงชื่อ ...........................................................<br>( ${currentUser.full_name} )<br>อาจารย์ผู้สอน</div>
+        <div style="font-size:14px; font-weight:bold; text-align:center; margin-bottom: 8px; text-decoration: underline;">ส่วนที่ 2: ความเห็นและการอนุมัติ</div>
+        <div style="display:flex; flex-wrap:wrap; border:1px solid #000; word-break: break-all;">
+            <div style="width:50%; box-sizing:border-box; border-right:1px solid #000; border-bottom:1px solid #000; padding:8px 12px; overflow:hidden;"><div style="font-size:13px; font-weight:bold;">1. ความเห็นผู้ประสานงานสถานที่</div><div style="margin-top:6px; line-height:1.6; color:#333; font-size:13px;">.......................................................................................<br>.......................................................................................</div><div style="margin-top:10px; text-align:center; font-size:13px; line-height:1.5;">ลงชื่อ ...........................................................<br>( ........................................................... )<br>ผู้ประสานงานสถานที่<br>วันที่ ........./........./.........</div></div>
+            <div style="width:50%; box-sizing:border-box; border-bottom:1px solid #000; padding:8px 12px; overflow:hidden;"><div style="font-size:13px; font-weight:bold;">2. ความเห็นหัวหน้างานวิชาการ</div><div style="margin-top:6px; line-height:1.6; color:#333; font-size:13px;">.......................................................................................<br>.......................................................................................</div><div style="margin-top:10px; text-align:center; font-size:13px; line-height:1.5;">ลงชื่อ ...........................................................<br>( ........................................................... )<br>หัวหน้างานวิชาการ<br>วันที่ ........./........./.........</div></div>
+            <div style="width:50%; box-sizing:border-box; border-right:1px solid #000; padding:8px 12px; overflow:hidden;"><div style="font-size:13px; font-weight:bold;">3. ความเห็นรองผู้อำนวยการฝ่ายวิชาการ</div><div style="display:flex; gap:15px; justify-content:center; margin-top:6px; font-size:13px;"><label>☐ เห็นชอบ</label> <label>☐ ไม่เห็นชอบ</label></div><div style="margin-top:6px; line-height:1.6; color:#333; font-size:13px;">เหตุผล ..........................................................................<br>.......................................................................................</div><div style="margin-top:10px; text-align:center; font-size:13px; line-height:1.5;">ลงชื่อ ...........................................................<br>( ........................................................... )<br>รองผู้อำนวยการฝ่ายวิชาการ<br>วันที่ ........./........./.........</div></div>
+            <div style="width:50%; box-sizing:border-box; padding:8px 12px; overflow:hidden;"><div style="font-size:13px; font-weight:bold;">4. การอนุมัติ (ผู้อำนวยการวิทยาลัย)</div><div style="display:flex; gap:15px; justify-content:center; margin-top:6px; font-size:13px;"><label>☐ อนุมัติ</label> <label>☐ ไม่อนุมัติ</label></div><div style="margin-top:6px; line-height:1.6; color:#333; font-size:13px;">เหตุผล ..........................................................................<br>.......................................................................................</div><div style="margin-top:10px; text-align:center; font-size:13px; line-height:1.5;">ลงชื่อ ...........................................................<br>( นายเผด็จ  เปล่งปลั่ง )<br>ผู้อำนวยการวิทยาลัยชุมชนสมุทรสาคร<br>วันที่ ........./........./.........</div></div>
+        </div>
+    </div>`;
+}
+</script>
+</body>
+</html>

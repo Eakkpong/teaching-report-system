@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รายวิชาของฉัน - ระบบรายงานการสอน</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="sidebar-container"></div>
+
+<div class="main-content">
+    <div id="topbar-container"></div>
+    <div class="content-area">
+        <div id="subjectContainer">
+            <div class="loading"><div class="spinner"></div>กำลังโหลดรายวิชา...</div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="reportModal">
+    <div class="modal">
+        <div class="modal-header">
+            <div class="modal-title" id="modalTitle">📝 บันทึกรายงานการสอน</div>
+            <button class="modal-close" onclick="closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <div id="modalAlert"></div>
+            <div class="info-box" style="margin-bottom:20px; background: none; padding: 0; border: none;">
+                <div class="info-title" id="modalSubjectName" style="font-size: 18px;">-</div>
+                <div class="info-sub" id="modalSubjectSub">-</div>
+            </div>
+            <form id="reportForm" onsubmit="return false;">
+                <div class="form-group" style="background: #fff3cd; padding: 15px; border-radius: 8px; border: 1px solid #ffeeba; margin-bottom: 20px;">
+                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0; color: #856404;">
+                        <input type="checkbox" id="fIsMakeup" style="width: 20px; height: 20px;">
+                        <span style="font-weight: 700;">☑ เป็นการรายงาน "การสอนชดเชย / เปลี่ยนแปลงเวลา"</span>
+                    </label>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label><i class="fas fa-calendar"></i> วันที่สอน *</label><input type="date" id="fDate" required></div>
+                    <div class="form-group"><label><i class="fas fa-users"></i> จำนวนนักศึกษา (คน)</label><input type="number" id="fStudents" min="0" value="0"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label><i class="fas fa-clock"></i> เวลาเริ่มสอน</label><input type="time" id="fTimeStart"></div>
+                    <div class="form-group"><label><i class="fas fa-clock"></i> เวลาสิ้นสุด</label><input type="time" id="fTimeEnd"></div>
+                </div>
+                <div class="form-group"><label><i class="fas fa-bookmark"></i> บท / หน่วยการเรียนรู้</label><input type="text" id="fChapter" placeholder="เช่น บทที่ 3, หน่วยที่ 2"></div>
+                <div class="form-group"><label><i class="fas fa-pencil-alt"></i> หัวข้อที่สอน *</label><input type="text" id="fTopic" placeholder="ระบุหัวข้อที่สอนในครั้งนี้" required></div>
+                <div class="form-group">
+                    <label><i class="fas fa-chalkboard-teacher"></i> วิธีการสอน</label>
+                    <select id="fMethod"><option>บรรยาย</option><option>บรรยายและสาธิต</option><option>อภิปราย</option><option>ปฏิบัติการ</option><option>กรณีศึกษา</option><option>โครงงาน</option><option>ออนไลน์</option><option>อื่นๆ</option></select>
+                </div>
+                <div class="form-group"><label><i class="fas fa-align-left"></i> สรุปเนื้อหาที่สอน</label><textarea id="fSummary" rows="3"></textarea></div>
+                <div class="form-row">
+                    <div class="form-group"><label><i class="fas fa-exclamation-triangle"></i> ปัญหาที่พบ</label><textarea id="fProblems" rows="2"></textarea></div>
+                    <div class="form-group"><label><i class="fas fa-check-circle"></i> แนวทางแก้ไข</label><textarea id="fSolutions" rows="2"></textarea></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label><i class="fas fa-image"></i> รูปภาพที่ 1</label>
+                        <div class="image-upload-area" id="uploadArea1" onclick="document.getElementById('imgInput1').click()">
+                            <div class="upload-icon">📷</div>
+                            <div style="font-size:13px;color:#666;">คลิกเพื่ออัปโหลด</div>
+                            <img id="imgPreview1" class="image-preview">
+                        </div>
+                        <input type="file" id="imgInput1" accept="image/*" style="display:none" onchange="previewImg(1,this)">
+                        <button type="button" class="btn btn-secondary btn-sm" id="clearImg1" style="display:none;margin-top:6px;" onclick="clearImg(1)">ลบรูป</button>
+                    </div>
+                    <div class="form-group">
+                        <label><i class="fas fa-image"></i> รูปภาพที่ 2</label>
+                        <div class="image-upload-area" id="uploadArea2" onclick="document.getElementById('imgInput2').click()">
+                            <div class="upload-icon">📷</div>
+                            <div style="font-size:13px;color:#666;">คลิกเพื่ออัปโหลด</div>
+                            <img id="imgPreview2" class="image-preview">
+                        </div>
+                        <input type="file" id="imgInput2" accept="image/*" style="display:none" onchange="previewImg(2,this)">
+                        <button type="button" class="btn btn-secondary btn-sm" id="clearImg2" style="display:none;margin-top:6px;" onclick="clearImg(2)">ลบรูป</button>
+                    </div>
+                </div>
+                <div class="form-group" style="background: #fdf2e9; padding: 15px; border-radius: 8px; border: 1px dashed #e67e22; margin-top: 20px;">
+                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0; color: #d35400;">
+                        <input type="checkbox" id="fConfirmGroup" style="width: 20px; height: 20px; cursor: pointer;">
+                        <span style="font-weight: 600;">ข้าพเจ้าตรวจสอบแล้วว่าเป็นการรายงานของกลุ่มเรียนที่ถูกต้อง</span>
+                    </label>
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeModal()"><i class="fas fa-times"></i> ยกเลิก</button>
+            <button class="btn btn-success" id="saveBtn" onclick="saveReport()"><i class="fas fa-save"></i> บันทึกและสร้าง PDF</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="viewModal">
+    <div class="modal">
+        <div class="modal-header">
+            <div class="modal-title">📄 รายละเอียดรายงานการสอน</div>
+            <button class="modal-close" onclick="document.getElementById('viewModal').classList.remove('show')">✕</button>
+        </div>
+        <div class="modal-body" id="viewContent"></div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="document.getElementById('viewModal').classList.remove('show')"><i class="fas fa-times"></i> ปิด</button>
+            <button class="btn btn-warning" id="editBtn" onclick="editFromView()"><i class="fas fa-edit"></i> แก้ไข</button>
+            <button class="btn btn-info" id="dlPdfBtn" onclick="reDownloadPDF()"><i class="fas fa-file-pdf"></i> ดาวน์โหลด PDF</button>
+        </div>
+    </div>
+</div>
+<script src="config.js"></script>
+<script src="pdf-utils.js"></script> <script>
+let subjects = []; let reports = []; let modalState = { subjectId: null, sessionNo: null, reportId: null }; let viewingReport = null;
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await initPage('subjects', '📚 รายวิชาของฉัน');
+    if (!user) return;
+    await loadAll();
+});
+
+// ฟังก์ชันเดิมของคุณคงไว้... (loadAll, renderSubjects, openModal, closeModal, previewImg, setImgPreview, clearImg, resetImgUI, uploadImage, saveReport, viewReport, editFromView, showModalAlert)
+
+async function loadAll() {
+    document.getElementById('subjectContainer').innerHTML = '<div class="loading"><div class="spinner"></div>กำลังโหลดรายวิชา...</div>';
+    try {
+        const [subRes, repRes] = await Promise.all([
+            db.from('teaching_assignments').select('*').eq('instructor_name', currentUser.full_name).order('seq_no'),
+            db.from('teaching_reports').select('*').eq('instructor_id', currentUser.id).eq('status', 'submitted')
+        ]);
+        if (subRes.error) throw subRes.error; if (repRes.error) throw repRes.error;
+        subjects = subRes.data || []; reports = repRes.data || [];
+        renderSubjects();
+    } catch (err) {
+        document.getElementById('subjectContainer').innerHTML = `<div class="alert alert-danger">❌ โหลดข้อมูลไม่สำเร็จ: ${err.message}</div>`;
+    }
+}
+
+// ... ใส่โค้ด renderSubjects, openModal, closeModal, viewReport ที่เป็นโค้ดเดิมของคุณที่นี่ ...
+function renderSubjects() { /* ใช้ของเดิม */ 
+    if (subjects.length === 0) {
+        document.getElementById('subjectContainer').innerHTML = `<div class="empty-state"><div class="empty-icon">📭</div><h3>ไม่พบรายวิชาที่คุณสอน</h3></div>`;
+        return;
+    }
+    let html = '';
+    subjects.forEach(sub => {
+        const subReps  = reports.filter(r => r.subject_id === sub.id);
+        const doneSet  = new Set(subReps.map(r => r.session_number));
+        const done     = doneSet.size;
+        const pct      = Math.round((done / 15) * 100);
+        const barColor = pct === 100 ? 'linear-gradient(90deg,#1a8c6c,#27ae60)' : 'linear-gradient(90deg,#1e3a5f,#2d6a9f)';
+        const numColor = pct === 100 ? '#27ae60' : pct > 0 ? '#2d6a9f' : '#e74c3c';
+        let badges = '';
+        for (let i = 1; i <= 15; i++) {
+            const done_i = doneSet.has(i);
+            const rep    = subReps.find(r => r.session_number === i);
+            const dateStr = rep ? new Date(rep.teaching_date).toLocaleDateString('th-TH',{day:'numeric',month:'short'}) : '';
+            const makeupIcon = (rep && rep.is_makeup) ? '<i class="fas fa-sync-alt" style="color:#d35400; font-size:10px;" title="สอนชดเชย"></i> ' : '';
+            badges += `
+                <div class="session-badge ${done_i ? 'reported' : 'not-reported'}" onclick="${done_i ? `viewReport(${rep.id})` : `openModal(${sub.id}, ${i})`}">
+                    <span class="session-num">${i}</span><span class="session-icon">${done_i ? '✅' : '○'}</span>
+                    ${dateStr ? `<span style="font-size:9px;color:#555;display:block;">${makeupIcon}${dateStr}</span>` : ''}
+                </div>`;
+        }
+        const statusBadge = pct === 100 ? `<span class="badge badge-success">✅ ครบ 15 ครั้ง</span>` : done > 0 ? `<span class="badge badge-warning">⏳ เหลืออีก ${15-done} ครั้ง</span>` : `<span class="badge badge-danger">❌ ยังไม่มีรายงาน</span>`;
+        html += `<div class="subject-card"><div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;"><div style="flex:1;min-width:0;"><span class="subject-code">${sub.subject_code}</span> &nbsp;${statusBadge}<div class="subject-name">${sub.subject_name}</div><div class="subject-meta"><span style="background: #fff3cd; color: #856404; padding: 4px 10px; border-radius: 6px; font-weight: 700; border: 1px solid #ffeeba; display: inline-block; margin-bottom: 5px;"><i class="fas fa-users"></i> กลุ่มเรียน: ${sub.section_group}</span><br><span><i class="fas fa-graduation-cap"></i> ${sub.major}</span></div></div><div style="text-align:center;min-width:80px;"><div style="font-size:32px;font-weight:800;color:${numColor};line-height:1;">${done}/15</div><div style="font-size:12px;color:#888;">ครั้งที่รายงาน</div></div></div><div style="margin:14px 0 4px;"><div class="progress-bar"><div class="progress-fill" style="width:${pct}%;background:${barColor};"></div></div></div><div style="margin-top:18px;"><div class="session-grid">${badges}</div></div></div>`;
+    });
+    document.getElementById('subjectContainer').innerHTML = html;
+}
+
+function openModal(subjectId, sessionNo) { /* ใช้ของเดิม */
+    const sub = subjects.find(s => s.id === subjectId); if (!sub) return;
+    const existing = reports.find(r => r.subject_id === subjectId && r.session_number === sessionNo) || null;
+    modalState = { subjectId, sessionNo, reportId: existing?.id || null };
+    document.getElementById('modalTitle').textContent = existing ? `✏️ แก้ไขรายงาน — ครั้งที่ ${sessionNo}/15` : `📝 บันทึกรายงาน — ครั้งที่ ${sessionNo}/15`;
+    document.getElementById('modalSubjectName').textContent = `${sub.subject_code} ${sub.subject_name}`;
+    document.getElementById('modalSubjectSub').innerHTML = `<div style="background-color: #e8f4fd; color: #1e3a5f; padding: 12px; border-radius: 8px; margin-top: 10px; border-left: 5px solid #2d6a9f; font-size: 15px;"><i class="fas fa-exclamation-circle" style="color: #e74c3c;"></i> <strong>โปรดตรวจสอบกลุ่มเรียน:</strong> คุณกำลังบันทึกการสอนของ <br><span style="font-size: 18px; color: #d35400; font-weight: 800;">กลุ่มเรียน: ${sub.section_group}</span></div>`;
+    document.getElementById('reportForm').reset(); resetImgUI(1); resetImgUI(2); document.getElementById('fConfirmGroup').checked = false;
+    if (existing) {
+        document.getElementById('fDate').value = existing.teaching_date || ''; document.getElementById('fStudents').value = existing.student_count || 0; document.getElementById('fTimeStart').value = existing.start_time || ''; document.getElementById('fTimeEnd').value = existing.end_time || ''; document.getElementById('fChapter').value = existing.chapter || ''; document.getElementById('fTopic').value = existing.topic || ''; document.getElementById('fMethod').value = existing.teaching_method || 'บรรยาย'; document.getElementById('fSummary').value = existing.summary || ''; document.getElementById('fProblems').value = existing.problems || ''; document.getElementById('fSolutions').value = existing.solutions || ''; document.getElementById('fIsMakeup').checked = existing.is_makeup ? true : false;
+        if (existing.image1_url) setImgPreview(1, existing.image1_url); if (existing.image2_url) setImgPreview(2, existing.image2_url);
+    } else { document.getElementById('fDate').value = new Date().toISOString().split('T')[0]; document.getElementById('fIsMakeup').checked = false; }
+    document.getElementById('reportModal').classList.add('show');
+}
+function closeModal() { document.getElementById('reportModal').classList.remove('show'); document.getElementById('modalAlert').innerHTML = ''; }
+function previewImg(num, input) { 
+    if (!input.files[0]) return; 
+    
+    // 🌟 ดักจับขนาดไฟล์ไม่เกิน 2MB
+    if (input.files[0].size > 2 * 1024 * 1024) {
+        alert('❌ ขนาดรูปภาพใหญ่เกินไป (จำกัดไม่เกิน 2MB ต่อรูป)\nกรุณาลดขนาดภาพก่อนอัปโหลดครับ');
+        input.value = ''; // ล้างค่าทิ้ง
+        return;
+    }
+
+    const reader = new FileReader(); 
+    reader.onload = e => setImgPreview(num, e.target.result); 
+    reader.readAsDataURL(input.files[0]); 
+}
+function setImgPreview(num, src) { document.getElementById(`imgPreview${num}`).src = src; document.getElementById(`imgPreview${num}`).style.display = 'block'; document.getElementById(`uploadArea${num}`).classList.add('has-image'); document.getElementById(`clearImg${num}`).style.display = 'inline-flex'; }
+function clearImg(num) { resetImgUI(num); document.getElementById(`imgInput${num}`).value = ''; }
+function resetImgUI(num) { document.getElementById(`imgPreview${num}`).src = ''; document.getElementById(`imgPreview${num}`).style.display = 'none'; document.getElementById(`uploadArea${num}`).classList.remove('has-image'); document.getElementById(`clearImg${num}`).style.display = 'none'; }
+async function uploadImage(fileInput, storagePath) { if (!fileInput.files[0]) return null; const file = fileInput.files[0]; const ext = file.name.split('.').pop().toLowerCase(); const fullPath = `${storagePath}.${ext}`; await db.storage.from('report-images').upload(fullPath, file, { upsert: true, contentType: file.type }); const { data } = db.storage.from('report-images').getPublicUrl(fullPath); return { url: data.publicUrl, path: fullPath }; }
+
+async function saveReport() {
+    if (!document.getElementById('fConfirmGroup').checked) { showModalAlert('danger', '❌ กรุณาติ๊กช่อง "ตรวจสอบกลุ่มเรียน"'); return; }
+    const saveBtn = document.getElementById('saveBtn');
+    if (!document.getElementById('fDate').value || !document.getElementById('fTopic').value.trim()) { showModalAlert('danger', '❌ กรุณากรอกวันที่และหัวข้อที่สอน'); return; }
+
+    saveBtn.disabled = true; saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> บันทึก...';
+    try {
+        const basePath = `${currentUser.id}/${modalState.subjectId}/session_${modalState.sessionNo}`;
+        let img1Result = null, img2Result = null;
+        if (document.getElementById('imgInput1').files[0]) img1Result = await uploadImage(document.getElementById('imgInput1'), `${basePath}/img1`);
+        if (document.getElementById('imgInput2').files[0]) img2Result = await uploadImage(document.getElementById('imgInput2'), `${basePath}/img2`);
+
+        const isMakeup = document.getElementById('fIsMakeup').checked;
+        const existing = reports.find(r => r.subject_id === modalState.subjectId && r.session_number === modalState.sessionNo);
+        
+        const payload = {
+            subject_id: modalState.subjectId, instructor_id: currentUser.id, session_number: modalState.sessionNo, teaching_date: document.getElementById('fDate').value, start_time: document.getElementById('fTimeStart').value || null, end_time: document.getElementById('fTimeEnd').value || null, student_count: parseInt(document.getElementById('fStudents').value) || 0, chapter: document.getElementById('fChapter').value.trim() || null, topic: document.getElementById('fTopic').value.trim(), teaching_method: document.getElementById('fMethod').value, summary: document.getElementById('fSummary').value.trim() || null, problems: document.getElementById('fProblems').value.trim() || null, solutions: document.getElementById('fSolutions').value.trim() || null, image1_url: img1Result ? img1Result.url : (existing?.image1_url || null), image2_url: img2Result ? img2Result.url : (existing?.image2_url || null), is_makeup: isMakeup, makeup_id: null, status: 'submitted', submitted_at: new Date().toISOString()
+        };
+
+        let savedReport;
+        if (modalState.reportId) {
+            const { data, error } = await db.from('teaching_reports').update(payload).eq('id', modalState.reportId).select().single();
+            if (error) throw error; savedReport = data;
+        } else {
+            const { data, error } = await db.from('teaching_reports').insert(payload).select().single();
+            if (error) throw error; savedReport = data;
+        }
+
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> สร้าง PDF...';
+        await generateAndSavePDF(savedReport);
+
+        showModalAlert('success', '✅ บันทึกสำเร็จ!');
+        await loadAll();
+        setTimeout(() => closeModal(), 1500);
+    } catch (err) {
+        showModalAlert('danger', '❌ ' + err.message);
+    } finally {
+        saveBtn.disabled = false; saveBtn.innerHTML = '<i class="fas fa-save"></i> บันทึกและสร้าง PDF';
+    }
+}
+
+// 📌 แทนที่จะเขียนโค้ดยาวๆ เรียกฟังก์ชันจาก pdf-utils.js ได้เลย
+async function generateAndSavePDF(report) {
+    const sub = subjects.find(s => s.id === report.subject_id);
+    if (!sub) return;
+
+    const htmlStr = getReportPDFTemplate(report, sub, currentUser.full_name);
+    const filenameAdd = report.is_makeup ? '_ชดเชย' : '';
+    const filename = `รายงาน_${sub.subject_code}_ครั้งที่${report.session_number}${filenameAdd}.pdf`;
+    
+    await exportPDF(htmlStr, filename);
+}
+
+function viewReport(reportId) { /* ใช้ของเดิม */
+    const report = reports.find(r => r.id === reportId); if (!report) return;
+    const sub = subjects.find(s => s.id === report.subject_id); viewingReport = report;
+    const fmt = (v) => v || '-'; const fmtDate = (d) => d ? new Date(d).toLocaleDateString('th-TH', { dateStyle: 'long' }) : '-'; const fmtTime = (t) => t ? t.substring(0, 5) : '-';
+    const makeupBadge = report.is_makeup ? ` <span class="badge badge-warning" style="margin-left:10px;">สอนชดเชย</span>` : '';
+    document.getElementById('viewContent').innerHTML = `
+        <div class="info-box"><div class="info-title">${fmt(sub?.subject_code)} ${fmt(sub?.subject_name)}</div><div class="info-sub">ครั้งที่ ${report.session_number}/15 | กลุ่ม: <span style="font-weight:bold; color:#d35400;">${fmt(sub?.section_group)}</span> | สาขา: ${fmt(sub?.major)}</div></div>
+        <table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:15px;">
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;width:35%;border:1px solid #eee;">📅 วันที่สอน</td><td style="padding:8px;border:1px solid #eee;">${fmtDate(report.teaching_date)}${makeupBadge}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">⏰ เวลา</td><td style="padding:8px;border:1px solid #eee;">${fmtTime(report.start_time)} – ${fmtTime(report.end_time)} น.</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">👥 จำนวนนักศึกษา</td><td style="padding:8px;border:1px solid #eee;">${report.student_count || 0} คน</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">📖 บท/หน่วย</td><td style="padding:8px;border:1px solid #eee;">${fmt(report.chapter)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">📝 หัวข้อที่สอน</td><td style="padding:8px;border:1px solid #eee;font-weight:600;">${fmt(report.topic)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;">🎯 วิธีการสอน</td><td style="padding:8px;border:1px solid #eee;">${fmt(report.teaching_method)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;vertical-align:top;">📋 สรุปเนื้อหา</td><td style="padding:8px;border:1px solid #eee;white-space:pre-wrap;">${fmt(report.summary)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;vertical-align:top;">⚠️ ปัญหาที่พบ</td><td style="padding:8px;border:1px solid #eee;white-space:pre-wrap;">${fmt(report.problems)}</td></tr>
+            <tr><td style="padding:8px;background:#f8f9fa;font-weight:600;border:1px solid #eee;vertical-align:top;">✅ แนวทางแก้ไข</td><td style="padding:8px;border:1px solid #eee;white-space:pre-wrap;">${fmt(report.solutions)}</td></tr>
+        </table>
+        ${(report.image1_url || report.image2_url) ? `<div style="margin-top:15px;"><div style="font-weight:700;color:#1e3a5f;margin-bottom:10px;">📷 ภาพประกอบการสอน</div><div style="display:flex;gap:12px;flex-wrap:wrap;">${report.image1_url ? `<div style="flex:1;min-width:150px;text-align:center;"><img src="${report.image1_url}" style="max-width:100%;max-height:200px; border-radius:8px;border:1px solid #ddd;cursor:pointer;" onclick="window.open('${report.image1_url}','_blank')"></div>` : ''}${report.image2_url ? `<div style="flex:1;min-width:150px;text-align:center;"><img src="${report.image2_url}" style="max-width:100%;max-height:200px; border-radius:8px;border:1px solid #ddd;cursor:pointer;" onclick="window.open('${report.image2_url}','_blank')"></div>` : ''}</div></div>` : ''}
+    `;
+    document.getElementById('viewModal').classList.add('show');
+}
+function editFromView() { document.getElementById('viewModal').classList.remove('show'); openModal(viewingReport.subject_id, viewingReport.session_number); }
+async function reDownloadPDF() { 
+    const btn = document.getElementById('dlPdfBtn'); btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสร้าง...';
+    await generateAndSavePDF(viewingReport); 
+    btn.innerHTML = '<i class="fas fa-file-pdf"></i> ดาวน์โหลด PDF';
+}
+function showModalAlert(type, msg) { document.getElementById('modalAlert').innerHTML = `<div class="alert alert-${type}">${msg}</div>`; }
+</script>
+</body>
+</html>

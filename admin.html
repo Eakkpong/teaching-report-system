@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>บริหารจัดการระบบ - ระบบรายงานการสอน</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .pagination { display: flex; justify-content: center; gap: 5px; margin-top: 20px; }
+        .page-btn { padding: 6px 12px; border: 1px solid #dee2e6; background: white; color: #1e3a5f; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+        .page-btn:hover { background: #e8f4fd; border-color: #2d6a9f; }
+        .page-btn.active { background: #2d6a9f; color: white; border-color: #2d6a9f; pointer-events: none; }
+        .user-role-select { padding: 6px; border: 1px solid #ccc; border-radius: 6px; font-family: 'Sarabun'; cursor: pointer; outline: none; }
+        .user-role-select:focus { border-color: #2d6a9f; }
+    </style>
+</head>
+<body>
+
+<div id="sidebar-container"></div>
+
+<div class="main-content">
+    <div id="topbar-container"></div>
+    
+    <div class="content-area">
+        <div class="stats-grid" id="adminStatsGrid">
+            <div class="loading"><div class="spinner"></div>กำลังโหลดข้อมูลสรุป...</div>
+        </div>
+
+        <div class="filter-bar" style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <select id="termFilter" onchange="filterAdminTable()" style="flex: 0 0 150px;">
+                <option value="all">ทุกปีการศึกษา</option>
+            </select>
+
+            <div style="flex: 1; position: relative; min-width: 250px;">
+                <i class="fas fa-search" style="position: absolute; left: 15px; top: 12px; color: #888;"></i>
+                <input type="text" style="display:none" aria-hidden="true">
+                <input type="password" style="display:none" aria-hidden="true">
+                <input type="text" id="searchInput" placeholder="ค้นหาชื่ออาจารย์ หรือ รหัสวิชา..." 
+                       onkeyup="filterAdminTable()" 
+                       style="padding-left: 40px; width: 100%;" 
+                       autocomplete="off" readonly onfocus="this.removeAttribute('readonly');">
+            </div>
+
+            <select id="statusFilter" onchange="filterAdminTable()" style="flex: 0 0 180px;">
+                <option value="all">สถานะทั้งหมด</option>
+                <option value="complete">✅ ส่งครบ 15 ครั้ง</option>
+                <option value="incomplete">⏳ ยังส่งไม่ครบ</option>
+                <option value="empty">❌ ยังไม่มีการรายงาน</option>
+            </select>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">👨‍🏫 สรุปการส่งรายงานการสอน</span>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button class="btn btn-secondary btn-sm" onclick="openManageUsersModal()"><i class="fas fa-users-cog"></i> จัดการผู้ใช้งานระบบ</button>
+                    <button class="btn btn-info btn-sm" onclick="openAddUserModal()"><i class="fas fa-user-plus"></i> สร้างไอดีใหม่</button>
+                    
+                    <button class="btn btn-success btn-sm" onclick="openAddSubjectModal()"><i class="fas fa-plus"></i> เพิ่มรายวิชา</button>
+                    <button class="btn btn-warning btn-sm" onclick="openCSVModal()" style="color: #fff;"><i class="fas fa-file-csv"></i> นำเข้าด้วย CSV</button>
+                    <button class="btn btn-outline btn-sm" onclick="loadAdminData()"><i class="fas fa-sync-alt"></i> รีเฟรช</button>
+                </div>
+            </div>
+            
+            <div class="table-wrap">
+                <table id="adminTable">
+                    <thead>
+                        <tr>
+                            <th>อาจารย์ผู้สอน</th>
+                            <th>รหัสวิชา - ชื่อวิชา</th>
+                            <th style="text-align:center;">เทอม</th>
+                            <th style="text-align:center;">กลุ่ม/สาขา</th>
+                            <th style="text-align:center; width:150px;">ความคืบหน้า</th>
+                            <th style="text-align:center;">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="adminList">
+                        <tr><td colspan="6" class="loading"><div class="spinner"></div>กำลังโหลดข้อมูล...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div id="paginationControls" class="pagination"></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="manageUsersModal">
+    <div class="modal" style="max-width: 750px;">
+        <div class="modal-header">
+            <div class="modal-title"><i class="fas fa-users-cog"></i> บริหารจัดการผู้ใช้งาน (User Management)</div>
+            <button class="modal-close" onclick="closeManageUsersModal()">✕</button>
+        </div>
+        <div class="modal-body" style="padding: 0;">
+            <div class="table-wrap" style="margin: 0; border: none; box-shadow: none;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                    <thead>
+                        <tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;">
+                            <th style="padding:12px; text-align:left;">ชื่อ-นามสกุล</th>
+                            <th style="padding:12px; text-align:center;">สิทธิ์การใช้งาน (Role)</th>
+                            <th style="padding:12px; text-align:center;">รีเซ็ตรหัสผ่าน</th>
+                            <th style="padding:12px; text-align:center;">ระงับผู้ใช้</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersListBody">
+                        <tr><td colspan="4" class="loading"><div class="spinner"></div>กำลังโหลดรายชื่อ...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="adminReportModal">
+    <div class="modal" style="max-width: 800px;">
+        <div class="modal-header">
+            <div class="modal-title">📑 รายงานการสอน: <span id="modalAdminSubjectName" style="color:#2d6a9f;"></span></div>
+            <button class="modal-close" onclick="document.getElementById('adminReportModal').classList.remove('show')">✕</button>
+        </div>
+        <div class="modal-body" style="padding: 0;">
+            <div class="table-wrap" style="margin: 0; border: none; box-shadow: none;">
+                <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                    <thead><tr style="background: #f8f9fa; border-bottom: 2px solid #dee2e6;"><th style="padding:12px;text-align:center;">ครั้งที่</th><th style="padding:12px;">วันที่สอน</th><th style="padding:12px;">หัวข้อที่สอน</th><th style="padding:12px;text-align:center;">ดาวน์โหลด</th></tr></thead>
+                    <tbody id="adminReportListBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="addSubjectModal">
+    <div class="modal" style="max-width: 700px;">
+        <div class="modal-header">
+            <div class="modal-title"><i class="fas fa-plus-circle"></i> มอบหมายรายวิชาสอนใหม่</div>
+            <button class="modal-close" onclick="document.getElementById('addSubjectModal').classList.remove('show')">✕</button>
+        </div>
+        <div class="modal-body">
+            <form id="addSubjectForm" onsubmit="return false;">
+                <div class="form-row">
+                    <div class="form-group"><label>ลำดับ (seq_no)</label><input type="text" id="addSeqNo" value="99" required></div>
+                    <div class="form-group"><label>อาจารย์ผู้สอน *</label><input type="text" id="addInstructorName" placeholder="เช่น นายสมชาย ใจดี" required></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>รหัสวิชา *</label><input type="text" id="addCode" required></div>
+                    <div class="form-group"><label>ชื่อวิชา *</label><input type="text" id="addName" required></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>หน่วยกิต</label><input type="text" id="addCredit" placeholder="เช่น 3(2-2-5)"></div>
+                    <div class="form-group"><label>ปีการศึกษา/เทอม *</label><input type="text" id="addTerm" placeholder="เช่น 1/2569" required></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>กลุ่มเรียน *</label><input type="text" id="addGroup" placeholder="เช่น ILCP68" required></div>
+                    <div class="form-group"><label>สาขาวิชา</label><input type="text" id="addMajor" placeholder="เช่น การจัดการโลจิสติกส์ฯ"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>ชั้นปี</label><input type="text" id="addYearLevel" placeholder="เช่น 1 หรือ 2"></div>
+                    <div class="form-group"><label>สถานที่สอน</label><input type="text" id="addLocation" placeholder="เช่น โรงเรียนสมุทรสาครวิทยาลัย"></div>
+                </div>
+            </form>
+            <div id="addAlertBox"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="document.getElementById('addSubjectModal').classList.remove('show')">ยกเลิก</button>
+            <button class="btn btn-success" id="saveSubjectBtn" onclick="saveNewSubject()">บันทึกข้อมูล</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="csvModal">
+    <div class="modal" style="max-width: 500px;">
+        <div class="modal-header">
+            <div class="modal-title"><i class="fas fa-file-csv"></i> นำเข้าข้อมูลรายวิชา (CSV)</div>
+            <button class="modal-close" onclick="closeCSVModal()">✕</button>
+        </div>
+        <div class="modal-body" style="text-align: center;">
+            <p style="font-size: 14px; color: #666; margin-bottom: 20px;">
+                เพิ่มข้อมูลได้ครบถ้วนทั้ง 10 คอลัมน์ตามฐานข้อมูลจริง<br>
+                <span style="color: #e74c3c;">(โปรดดาวน์โหลดไฟล์ต้นแบบ กรอกข้อมูล แล้ว Save As เป็น CSV UTF-8)</span>
+            </p>
+            <button class="btn btn-outline" style="margin-bottom: 20px; width: 100%; justify-content: center; background: #e8f4fd;" onclick="downloadSampleCSV()"><i class="fas fa-download"></i> ดาวน์โหลดไฟล์ต้นแบบ (.csv)</button>
+            <div class="form-group" style="text-align: left;">
+                <label>เลือกไฟล์ CSV ของคุณ</label>
+                <input type="file" id="csvFileInput" accept=".csv" style="padding: 10px; border: 2px dashed #2d6a9f; background: #f8fbff; cursor: pointer; width: 100%;">
+            </div>
+            <div id="csvAlertBox"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeCSVModal()">ยกเลิก</button>
+            <button class="btn btn-success" id="btnUploadCSV" onclick="uploadCSV()"><i class="fas fa-upload"></i> เริ่มนำเข้าข้อมูล</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="addUserModal">
+    <div class="modal" style="max-width: 500px;">
+        <div class="modal-header">
+            <div class="modal-title"><i class="fas fa-user-plus"></i> เพิ่มผู้ใช้งานใหม่</div>
+            <button class="modal-close" onclick="closeAddUserModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <form id="addUserForm" onsubmit="return false;">
+                <div class="form-group">
+                    <label>ชื่อ-นามสกุล (ตรงกับตารางสอน) *</label>
+                    <select id="newUserName" required>
+                        <option value="">-- กำลังโหลดรายชื่อ... --</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>อีเมลสำหรับเข้าสู่ระบบ *</label>
+                    <input type="email" id="newUserEmail" placeholder="email@college.ac.th" required>
+                </div>
+                <div class="form-group">
+                    <label>ตั้งรหัสผ่านชั่วคราว (อย่างน้อย 6 ตัวอักษร) *</label>
+                    <input type="password" id="newUserPwd" placeholder="••••••••" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label>สิทธิ์การใช้งาน (Role)</label>
+                    <select id="newUserRole">
+                        <option value="teacher">👨‍🏫 อาจารย์ผู้สอน (Teacher)</option>
+                        <option value="admin">👑 งานวิชาการ (Admin)</option>
+                    </select>
+                </div>
+            </form>
+            <div id="addUserAlert"></div>
+            <div style="font-size:12px; color:#e74c3c; margin-top:10px; background:#fdf2e9; padding:10px; border-radius:8px;">
+                <i class="fas fa-info-circle"></i> หมายเหตุ: เมื่อผู้ใช้งานเข้าสู่ระบบครั้งแรกด้วยรหัสผ่านชั่วคราวนี้ ระบบจะบังคับให้พวกเขาตั้งรหัสผ่านของตัวเองใหม่ทันทีเพื่อความปลอดภัย
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeAddUserModal()">ยกเลิก</button>
+            <button class="btn btn-info" id="btnSaveUser" onclick="saveNewUser()"><i class="fas fa-save"></i> สร้างบัญชี</button>
+        </div>
+    </div>
+</div>
+<script src="config.js" charset="UTF-8"></script>
+<script src="pdf-utils.js"></script>
+<script>
+let allAssignments = []; let allReports = []; let filteredAssignments = []; 
+let currentPage = 1; const itemsPerPage = 10; 
+
+document.addEventListener('DOMContentLoaded', async () => {
+    const user = await initPage('admin', '⚙️ บริหารจัดการระบบ (สำหรับงานวิชาการ)');
+    if (!user) return;
+    if (user.role !== 'admin') { alert('⛔ เฉพาะงานวิชาการเท่านั้น'); window.location.href = 'index.html'; return; }
+    document.getElementById('searchInput').value = '';
+    await loadAdminData();
+});
+
+async function loadAdminData() {
+    try {
+        const { data: assignments, error: err1 } = await db.from('teaching_assignments').select('*').order('seq_no', { ascending: true });
+        if (err1) throw err1;
+        const { data: reports, error: err2 } = await db.from('teaching_reports').select('*').eq('status', 'submitted');
+        if (err2) throw err2;
+
+        allAssignments = assignments || []; allReports = reports || [];
+        
+        updateUserDropdown();
+        updateTermDropdown(); filterAdminTable(); renderAdminStats();
+    } catch (err) {
+        document.getElementById('adminList').innerHTML = `<tr><td colspan="6" style="text-align:center; color:red;">❌ โหลดข้อมูลล้มเหลว: ${err.message}</td></tr>`;
+    }
+}
+
+function updateUserDropdown() {
+    const selectBox = document.getElementById('newUserName');
+    if (!selectBox) return;
+    const uniqueNames = [...new Set(allAssignments.map(item => item.instructor_name))].filter(name => name).sort();
+    let optionsHtml = '<option value="">-- กรุณาเลือกชื่อ-นามสกุลอาจารย์ --</option>';
+    uniqueNames.forEach(name => { optionsHtml += `<option value="${name}">${name}</option>`; });
+    selectBox.innerHTML = optionsHtml;
+}
+
+function updateTermDropdown() {
+    const termSelect = document.getElementById('termFilter');
+    const terms = [...new Set(allAssignments.map(a => a.semester || 'ไม่ระบุเทอม'))].sort().reverse();
+    let html = '<option value="all">ทุกปีการศึกษา</option>';
+    terms.forEach(t => { html += `<option value="${t}">เทอม ${t}</option>`; });
+    termSelect.innerHTML = html;
+}
+
+function renderAdminStats() {
+    const totalSubjects = filteredAssignments.length;
+    const totalExpectedReports = totalSubjects * 15;
+    const filteredSubjectIds = filteredAssignments.map(s => s.id);
+    const validReports = allReports.filter(r => filteredSubjectIds.includes(r.subject_id));
+    const overallPct = totalExpectedReports > 0 ? Math.round((validReports.length / totalExpectedReports) * 100) : 0;
+
+    document.getElementById('adminStatsGrid').innerHTML = `
+        <div class="stat-card"><div class="stat-icon" style="background:linear-gradient(135deg,#1e3a5f,#2d6a9f)">👥</div><div class="stat-info"><h3>${[...new Set(filteredAssignments.map(a => a.instructor_name))].length}</h3><p>อาจารย์ในรายการ (ท่าน)</p></div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:linear-gradient(135deg,#8e44ad,#9b59b6)">📚</div><div class="stat-info"><h3>${totalSubjects}</h3><p>วิชาที่แสดง (กลุ่มเรียน)</p></div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:linear-gradient(135deg,#1a8c6c,#27ae60)">✅</div><div class="stat-info"><h3>${validReports.length}</h3><p>รายงานที่ส่งแล้ว (ครั้ง)</p></div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:linear-gradient(135deg,#d68910,#f39c12)">📊</div><div class="stat-info"><h3>${overallPct}%</h3><p>ความคืบหน้ารวม</p></div></div>
+    `;
+}
+
+function filterAdminTable() {
+    const searchText = document.getElementById('searchInput').value.toLowerCase();
+    const statusFilter = document.getElementById('statusFilter').value;
+    const termFilter = document.getElementById('termFilter').value;
+
+    filteredAssignments = allAssignments.filter(sub => {
+        const nameMatch = (sub.instructor_name || '').toLowerCase().includes(searchText) || (sub.subject_code || '').toLowerCase().includes(searchText);
+        const termMatch = termFilter === 'all' ? true : (sub.semester || 'ไม่ระบุเทอม') === termFilter;
+        const subReports = allReports.filter(r => r.subject_id === sub.id);
+        const done = new Set(subReports.map(r => r.session_number)).size;
+        let status = done === 15 ? 'complete' : (done > 0 ? 'incomplete' : 'empty');
+        const statusMatch = statusFilter === 'all' ? true : status === statusFilter;
+
+        return nameMatch && termMatch && statusMatch;
+    });
+
+    currentPage = 1; renderPaginatedTable(); renderAdminStats();
+}
+
+function renderPaginatedTable() {
+    const tbody = document.getElementById('adminList');
+    if (filteredAssignments.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><h3>ไม่พบข้อมูลที่ค้นหา</h3></div></td></tr>`;
+        document.getElementById('paginationControls').innerHTML = ''; return;
+    }
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    const paginatedItems = filteredAssignments.slice(startIndex, endIndex);
+
+    let html = '';
+    paginatedItems.forEach(sub => {
+        const subReports = allReports.filter(r => r.subject_id === sub.id);
+        const done = new Set(subReports.map(r => r.session_number)).size;
+        const pct = Math.round((done / 15) * 100);
+        const barColor = pct === 100 ? '#27ae60' : '#2d6a9f';
+        let statusBadge = pct === 100 ? `<span class="badge badge-success">ส่งครบ</span>` : (done > 0 ? `<span class="badge badge-warning">กำลังสอน</span>` : `<span class="badge badge-danger">ยังไม่เริ่ม</span>`);
+
+        html += `
+            <tr>
+                <td style="font-weight:600; color:#1e3a5f;">${sub.instructor_name}</td>
+                <td><div style="font-weight:700;">${sub.subject_code}</div><div style="font-size:12px; color:#666;">${sub.subject_name}</div></td>
+                <td style="text-align:center;"><span class="badge badge-info">${sub.semester || '-'}</span></td>
+                <td style="text-align:center;"><div><span class="badge badge-secondary">${sub.section_group}</span></div><div style="font-size:12px; color:#888; margin-top:4px;">${sub.major || '-'}</div></td>
+                <td><div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;"><span><strong>${done}</strong> / 15 ครั้ง</span><span>${pct}%</span></div><div class="progress-bar" style="margin:0; height:8px;"><div class="progress-fill" style="width:${pct}%; background:${barColor};"></div></div></td>
+                <td style="text-align:center;">
+                    <div style="margin-bottom: 5px;">${statusBadge}</div>
+                    <button class="btn btn-sm btn-info" onclick="openSubjectReports(${sub.id})" ${done === 0 ? 'disabled' : ''}><i class="fas fa-folder-open"></i> รายงาน</button>
+                </td>
+            </tr>
+        `;
+    });
+    tbody.innerHTML = html; renderPaginationButtons();
+}
+
+function renderPaginationButtons() {
+    const totalPages = Math.ceil(filteredAssignments.length / itemsPerPage);
+    const container = document.getElementById('paginationControls');
+    if (totalPages <= 1) { container.innerHTML = ''; return; }
+    let html = '';
+    for (let i = 1; i <= totalPages; i++) {
+        html += `<button class="page-btn ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
+    }
+    container.innerHTML = html;
+}
+function changePage(pageNumber) { currentPage = pageNumber; renderPaginatedTable(); }
+
+// ==========================================
+// 🌟 1. ฟังก์ชันเปิดปิดหน้าจัดการผู้ใช้งาน (ใหม่)
+// ==========================================
+async function openManageUsersModal() {
+    document.getElementById('manageUsersModal').classList.add('show');
+    loadUsersList();
+}
+
+function closeManageUsersModal() {
+    document.getElementById('manageUsersModal').classList.remove('show');
+}
+
+async function loadUsersList() {
+    const tbody = document.getElementById('usersListBody');
+    tbody.innerHTML = '<tr><td colspan="4" class="loading"><div class="spinner"></div>กำลังโหลดข้อมูลผู้ใช้...</td></tr>';
+
+    try {
+        const { data: profiles, error } = await db.from('profiles').select('*').order('full_name');
+        if (error) throw error;
+
+        let html = '';
+        profiles.forEach(p => {
+            const isMe = p.id === window.currentUser.id; // เช็คว่าเป็นบัญชีตัวเองหรือไม่
+            html += `
+            <tr style="border-bottom: 1px solid #eee;">
+                <td style="padding: 12px; font-weight: 500;">
+                    ${p.full_name} 
+                    ${isMe ? '<span class="badge badge-primary" style="margin-left:5px;">คุณ</span>' : ''}
+                </td>
+                <td style="padding: 12px; text-align: center;">
+                    <select class="user-role-select" onchange="updateUserRole('${p.id}', this.value)" ${isMe ? 'disabled' : ''}>
+                        <option value="teacher" ${p.role === 'teacher' ? 'selected' : ''}>👨‍🏫 อาจารย์</option>
+                        <option value="admin" ${p.role === 'admin' ? 'selected' : ''}>👑 งานวิชาการ</option>
+                    </select>
+                </td>
+                <td style="padding: 12px; text-align: center;">
+                    <button class="btn btn-sm btn-warning" onclick="sendResetPasswordEmail('${p.full_name}')" style="color:#fff;" title="ส่งลิงก์รีเซ็ตรหัสผ่าน"><i class="fas fa-key"></i> รีเซ็ต</button>
+                </td>
+                <td style="padding: 12px; text-align: center;">
+                    <button class="btn btn-sm btn-danger" onclick="deleteUserProfile('${p.id}', '${p.full_name}')" ${isMe ? 'disabled' : ''} title="ระงับการเข้าสู่ระบบ"><i class="fas fa-ban"></i> ลบผู้ใช้</button>
+                </td>
+            </tr>
+            `;
+        });
+        tbody.innerHTML = html;
+    } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:red; text-align:center; padding:15px;">❌ ${err.message}</td></tr>`;
+    }
+}
+
+// 🌟 2. อัปเดตสิทธิ์ผู้ใช้งาน (Role)
+async function updateUserRole(userId, newRole) {
+    try {
+        const { error } = await db.from('profiles').update({ role: newRole }).eq('id', userId);
+        if (error) throw error;
+    } catch (err) {
+        alert('❌ เปลี่ยนสิทธิ์ไม่สำเร็จ: ' + err.message);
+        loadUsersList(); // ย้อนกลับ select กรณีที่ error
+    }
+}
+
+// 🌟 3. ส่งลิงก์รีเซ็ตรหัสผ่าน (Reset Password)
+async function sendResetPasswordEmail(name) {
+    const email = prompt(`รีเซ็ตรหัสผ่านสำหรับ: ${name}\\n\\nกรุณากรอกอีเมลของอาจารย์ท่านนี้ เพื่อให้ระบบส่งลิงก์ตั้งรหัสใหม่ไปให้:`);
+    if (!email) return;
+
+    try {
+        const { error } = await db.auth.resetPasswordForEmail(email, {
+            redirectTo: window.location.origin + '/reset-password.html',
+        });
+        if (error) throw error;
+        alert(`✅ ส่งลิงก์รีเซ็ตรหัสผ่านไปยังอีเมล ${email} สำเร็จ!`);
+    } catch (err) {
+        alert('❌ ไม่สามารถส่งลิงก์ได้: ' + err.message);
+    }
+}
+
+// 🌟 4. ระงับ/ลบผู้ใช้งาน (Soft Delete)
+async function deleteUserProfile(userId, name) {
+    if (!confirm(`⚠️ คำเตือน: คุณต้องการระงับการใช้งานและลบข้อมูลของ "${name}" ใช่หรือไม่?\\n\\n(ผู้ใช้นี้จะถูกเตะออกจากระบบ และไม่สามารถล็อกอินได้อีก)`)) return;
+
+    try {
+        const { error } = await db.from('profiles').delete().eq('id', userId);
+        if (error) throw error;
+        alert(`✅ ลบและระงับผู้ใช้ ${name} สำเร็จ`);
+        loadUsersList(); // รีเฟรชตารางใหม่
+    } catch (err) {
+        alert('❌ ลบล้มเหลว: ' + err.message);
+    }
+}
+
+// ==========================================
+// ฟังก์ชันจัดการเพิ่มผู้ใช้งานใหม่ (Admin -> User)
+// ==========================================
+function openAddUserModal() {
+    document.getElementById('addUserForm').reset();
+    document.getElementById('addUserAlert').innerHTML = '';
+    document.getElementById('addUserModal').classList.add('show');
+}
+function closeAddUserModal() {
+    document.getElementById('addUserModal').classList.remove('show');
+}
+
+async function saveNewUser() {
+    const name = document.getElementById('newUserName').value.trim();
+    const email = document.getElementById('newUserEmail').value.trim();
+    const pwd = document.getElementById('newUserPwd').value;
+    const role = document.getElementById('newUserRole').value;
+    const alertBox = document.getElementById('addUserAlert');
+    const btn = document.getElementById('btnSaveUser');
+
+    if(!name || !email || !pwd) {
+        alertBox.innerHTML = '<div class="alert alert-danger" style="margin-top:15px;">❌ กรุณากรอกข้อมูลให้ครบถ้วน</div>'; return;
+    }
+
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังสร้าง...';
+    try {
+        const tempDb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: false, autoRefreshToken: false }
+        });
+
+        const { data: authData, error: authError } = await tempDb.auth.signUp({
+            email: email, password: pwd
+        });
+        if (authError) throw authError;
+
+        const { error: profileError } = await tempDb.from('profiles').insert([
+            { id: authData.user.id, full_name: name, role: role, is_first_login: true }
+        ]);
+        if (profileError) throw profileError;
+
+        alertBox.innerHTML = '<div class="alert alert-success" style="margin-top:15px;">✅ สร้างบัญชีผู้ใช้สำเร็จ!</div>';
+        setTimeout(() => closeAddUserModal(), 2000);
+
+    } catch (err) {
+        alertBox.innerHTML = `<div class="alert alert-danger" style="margin-top:15px;">❌ ข้อผิดพลาด: ${err.message}</div>`;
+    } finally {
+        btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> สร้างบัญชี';
+    }
+}
+
+// ==========================================
+// ส่วนจัดการรายวิชา และอื่นๆ
+// ==========================================
+function openAddSubjectModal() { document.getElementById('addSubjectForm').reset(); document.getElementById('addAlertBox').innerHTML = ''; document.getElementById('addSubjectModal').classList.add('show'); }
+async function saveNewSubject() {
+    const btn = document.getElementById('saveSubjectBtn'); const alertBox = document.getElementById('addAlertBox');
+    const payload = {
+        seq_no: document.getElementById('addSeqNo').value.trim() || '99', instructor_name: document.getElementById('addInstructorName').value.trim(), subject_code: document.getElementById('addCode').value.trim(), subject_name: document.getElementById('addName').value.trim(), credit: document.getElementById('addCredit').value.trim() || '-', semester: document.getElementById('addTerm').value.trim(), section_group: document.getElementById('addGroup').value.trim(), major: document.getElementById('addMajor').value.trim() || '-', year_level: document.getElementById('addYearLevel').value.trim() || '-', location: document.getElementById('addLocation').value.trim() || '-'
+    };
+    if (!payload.instructor_name || !payload.subject_code || !payload.subject_name || !payload.semester) { alertBox.innerHTML = '<div class="alert alert-danger" style="margin-top:15px;">กรุณากรอกข้อมูลที่มีดอกจัน (*) ให้ครบถ้วน</div>'; return; }
+    btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> บันทึก...';
+    try {
+        const { error } = await db.from('teaching_assignments').insert([payload]); if (error) throw error;
+        alertBox.innerHTML = '<div class="alert alert-success" style="margin-top:15px;">✅ เพิ่มรายวิชาสำเร็จ!</div>'; setTimeout(() => { document.getElementById('addSubjectModal').classList.remove('show'); loadAdminData(); }, 1500);
+    } catch (err) { alertBox.innerHTML = `<div class="alert alert-danger" style="margin-top:15px;">❌ ข้อผิดพลาด: ${err.message}</div>`; } finally { btn.disabled = false; btn.innerHTML = 'บันทึกข้อมูล'; }
+}
+
+function openSubjectReports(subjectId) {
+    const sub = allAssignments.find(s => s.id === subjectId); const subReports = allReports.filter(r => r.subject_id === subjectId).sort((a,b) => a.session_number - b.session_number);
+    document.getElementById('modalAdminSubjectName').textContent = `${sub.subject_code} ${sub.subject_name}`;
+    const tbody = document.getElementById('adminReportListBody'); let html = '';
+    subReports.forEach(rep => {
+        const dateStr = new Date(rep.teaching_date).toLocaleDateString('th-TH', { dateStyle: 'medium' });
+        html += `<tr style="border-bottom: 1px solid #eee;"><td style="padding:12px; text-align:center; font-weight:bold;">${rep.session_number}</td><td style="padding:12px;">${dateStr}</td><td style="padding:12px;">${rep.topic || '-'}</td><td style="padding:12px; text-align:center;"><button class="btn btn-sm btn-primary" onclick="downloadAdminPDF(${rep.id})" id="btn-dl-${rep.id}"><i class="fas fa-download"></i> โหลด</button></td></tr>`;
+    });
+    tbody.innerHTML = html; document.getElementById('adminReportModal').classList.add('show');
+}
+async function downloadAdminPDF(reportId) {
+    const rep = allReports.find(r => r.id === reportId); const sub = allAssignments.find(s => s.id === rep.subject_id);
+    const btn = document.getElementById(`btn-dl-${reportId}`); const originalText = btn.innerHTML;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> สร้าง...'; btn.disabled = true;
+    try {
+        const htmlStr = getReportPDFTemplate(rep, sub, sub.instructor_name);
+        await exportPDF(htmlStr, `รายงาน_${sub.subject_code}_ครั้งที่${rep.session_number}.pdf`);
+    } catch (err) { alert('❌ Error: ' + err.message); } finally { btn.innerHTML = originalText; btn.disabled = false; }
+}
+
+function openCSVModal() { document.getElementById('csvFileInput').value = ''; document.getElementById('csvAlertBox').innerHTML = ''; document.getElementById('csvModal').classList.add('show'); }
+function closeCSVModal() { document.getElementById('csvModal').classList.remove('show'); }
+function downloadSampleCSV() {
+    const csvContent = "\uFEFFลำดับ,รหัสวิชา,ชื่อวิชา,หน่วยกิต,กลุ่มเรียน,สาขาวิชา,ชั้นปี,สถานที่,ชื่อ-นามสกุล,เทอม\n1,กค 1203,กฎหมายธุรกิจและขนส่งระหว่างประเทศ,3(2-2-5),ILCP68,การจัดการโลจิสติกส์ระหว่างประเทศ,2,โรงเรียนสมุทรสาครวิทยาลัย,สารัตน์ เถื่อนสุวรรณ,1/2569\n";
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }); const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.setAttribute("href", url); link.setAttribute("download", "ไฟล์ต้นแบบเพิ่มรายวิชา.csv");
+    document.body.appendChild(link); link.click(); document.body.removeChild(link);
+}
+function parseCSVRow(str) {
+    let arr = []; let quote = false; let cell = '';
+    for (let i = 0; i < str.length; i++) {
+        let char = str[i];
+        if (char === '"' && str[i+1] === '"') { cell += '"'; i++; } else if (char === '"') { quote = !quote; } else if (char === ',' && !quote) { arr.push(cell.trim()); cell = ''; } else { cell += char; }
+    }
+    arr.push(cell.trim()); return arr;
+}
+async function uploadCSV() {
+    const fileInput = document.getElementById('csvFileInput'); const file = fileInput.files[0]; const alertBox = document.getElementById('csvAlertBox');
+    if (!file) { alertBox.innerHTML = '<div class="alert alert-danger" style="margin-top:15px;">❌ กรุณาเลือกไฟล์ CSV ก่อนครับ</div>'; return; }
+    const btn = document.getElementById('btnUploadCSV'); btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังนำเข้า...'; alertBox.innerHTML = '';
+    const reader = new FileReader();
+    reader.onload = async function(e) {
+        try {
+            const text = e.target.result; const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+            if (lines.length < 2) throw new Error('ไฟล์ว่างเปล่า หรือมีแค่หัวตาราง');
+            const headers = parseCSVRow(lines[0]); const requiredHeaders = ['ลำดับ', 'รหัสวิชา', 'ชื่อวิชา', 'หน่วยกิต', 'กลุ่มเรียน', 'สาขาวิชา', 'ชั้นปี', 'สถานที่', 'ชื่อ-นามสกุล', 'เทอม'];
+            for (let req of requiredHeaders) { if (!headers.includes(req)) throw new Error(`รูปแบบไม่ถูกต้อง: ขาดคอลัมน์ "${req}" กรุณาดาวน์โหลดไฟล์ต้นแบบครับ`); }
+            const seqIdx = headers.indexOf('ลำดับ'); const codeIdx = headers.indexOf('รหัสวิชา'); const nameIdx = headers.indexOf('ชื่อวิชา'); const creditIdx = headers.indexOf('หน่วยกิต'); const groupIdx = headers.indexOf('กลุ่มเรียน'); const majorIdx = headers.indexOf('สาขาวิชา'); const yearIdx = headers.indexOf('ชั้นปี'); const locIdx = headers.indexOf('สถานที่'); const instIdx = headers.indexOf('ชื่อ-นามสกุล'); const termIdx = headers.indexOf('เทอม');
+            const payloads = [];
+            for (let i = 1; i < lines.length; i++) {
+                const row = parseCSVRow(lines[i]); if (row.length < 10) continue;
+                payloads.push({ seq_no: row[seqIdx], subject_code: row[codeIdx], subject_name: row[nameIdx], credit: row[creditIdx], section_group: row[groupIdx], major: row[majorIdx], year_level: row[yearIdx], location: row[locIdx], instructor_name: row[instIdx], semester: row[termIdx] });
+            }
+            if (payloads.length === 0) throw new Error('ไม่พบข้อมูลที่จะนำเข้า');
+            const { error } = await db.from('teaching_assignments').insert(payloads); if (error) throw error;
+            alertBox.innerHTML = `<div class="alert alert-success" style="margin-top:15px;">✅ นำเข้าข้อมูลสำเร็จ ${payloads.length} รายการ!</div>`;
+            setTimeout(() => { closeCSVModal(); loadAdminData(); }, 2000);
+        } catch (err) { alertBox.innerHTML = `<div class="alert alert-danger" style="margin-top:15px;">❌ ${err.message}</div>`; } finally { btn.disabled = false; btn.innerHTML = '<i class="fas fa-upload"></i> เริ่มนำเข้าข้อมูล'; }
+    };
+    reader.readAsText(file, 'UTF-8');
+}
+</script>
+</body>
+</html>

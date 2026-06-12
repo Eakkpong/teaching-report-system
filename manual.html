@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>คู่มือการใช้งานแบบสมบูรณ์ - ระบบรายงานการสอน</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* =======================================================
+           1. ตั้งค่าพื้นฐาน (Base Settings)
+           ======================================================= */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background: #e2e8f0; 
+            font-family: 'Sarabun', sans-serif; 
+            color: #334155; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding: 20px;
+            -webkit-print-color-adjust: exact !important; 
+            print-color-adjust: exact !important;
+        }
+
+        .document-container {
+            width: 210mm; /* ขนาด A4 */
+            background: white;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            margin-bottom: 30px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 🌟 ลายน้ำ (Watermark) */
+        .watermark-bg {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 500px;
+            opacity: 0.04; /* ความจางของลายน้ำ */
+            pointer-events: none;
+            z-index: -1;
+        }
+
+        .page-content { padding: 0 20mm; position: relative; z-index: 2; }
+
+        /* 🌟 ตัวควบคุมระยะห่างขอบบนของทุกหน้า */
+        .page-spacer { height: 30mm; display: block; width: 100%; }
+
+        /* =======================================================
+           2. Typography (ตัวอักษรและหัวข้อ)
+           ======================================================= */
+        h1 { font-size: 36px; color: #0f172a; font-weight: 800; line-height: 1.2; }
+        h2 { font-size: 26px; color: #1e3a5f; font-weight: 700; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 3px solid #3b82f6; display: flex; align-items: center; gap: 10px; }
+        h3 { font-size: 18px; color: #0f172a; font-weight: 700; margin-top: 25px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+        h3 i { color: #3b82f6; }
+        p, li { font-size: 15px; line-height: 1.7; color: #475569; }
+        ul, ol { margin-bottom: 15px; padding-left: 25px; }
+        li { margin-bottom: 8px; }
+        strong { color: #0f172a; }
+
+        /* =======================================================
+           3. ส่วนประกอบย่อย (Components)
+           ======================================================= */
+        /* 🌟 หน้าปก */
+        .cover-page {
+            height: 297mm;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            text-align: center; background: #ffffff; 
+            border: 15px solid #1e3a5f; padding: 40px;
+            position: relative; z-index: 5;
+        }
+        .cover-logo { width: 200px; height: 200px; margin-bottom: 40px; }
+        
+        /* 🌟 ปกใน (Section Divider) */
+        .inner-cover {
+            height: 297mm;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            text-align: center; background: linear-gradient(135deg, #1e3a5f 0%, #0f172a 100%);
+            color: white; padding: 40px;
+            position: relative; z-index: 5;
+        }
+        .inner-cover i { font-size: 70px; color: #3b82f6; margin-bottom: 30px; }
+        .inner-cover h1 { color: white; font-size: 38px; border-bottom: 4px solid #3b82f6; padding-bottom: 20px; margin-bottom: 20px; width: 80%; }
+        .inner-cover p { color: #94a3b8; font-size: 18px; font-weight: 500; }
+
+        /* กล่องเนื้อหาขั้นตอน (Step Box) */
+        .step-box {
+            background: rgba(248, 250, 252, 0.95); border: 1px solid #e2e8f0;
+            border-left: 5px solid #3b82f6; border-radius: 8px;
+            padding: 20px; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+        }
+        .step-box ol { margin-bottom: 0; }
+
+        /* กล่องแจ้งเตือน (Alerts / Tips) */
+        .alert-box {
+            display: flex; gap: 15px; align-items: flex-start;
+            padding: 15px 20px; border-radius: 8px; margin-bottom: 20px;
+            font-size: 14.5px; background: rgba(255, 251, 235, 0.95);
+        }
+        .alert-warning { border: 1px solid #fde68a; color: #92400e; }
+        .alert-warning i { color: #d97706; font-size: 20px; }
+        .alert-info { background: rgba(239, 246, 255, 0.95); border: 1px solid #bfdbfe; color: #1e40af; }
+        .alert-info i { color: #2563eb; font-size: 20px; }
+
+        /* รูปภาพประกอบคู่มือ */
+        .img-wrapper {
+            margin: 20px auto; text-align: center;
+            background: #f1f5f9; padding: 15px;
+            border-radius: 12px; border: 1px solid #cbd5e1;
+        }
+        .manual-img {
+            max-width: 100%; max-height: 280px; /* บังคับความสูงไม่ให้กระโดดขึ้นหน้าใหม่ */
+            border-radius: 6px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); object-fit: contain;
+        }
+        .img-caption { margin-top: 10px; font-size: 13px; color: #64748b; font-weight: 500; }
+
+        .highlight { color: #e11d48; font-weight: 700; background: #ffe4e6; padding: 2px 6px; border-radius: 4px; }
+        .btn-mock { background: #10b981; color: white; padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 600; display: inline-block; }
+
+        /* =======================================================
+           4. การตั้งค่า Print (PDF Export)
+           ======================================================= */
+        /* บังคับขึ้นหน้าใหม่ */
+        .page-break { page-break-before: always; break-before: page; }
+        
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body { padding: 0; background: white; }
+            .document-container { box-shadow: none; margin: 0; width: 210mm; }
+            
+            /* ป้องกันเนื้อหาขาดครึ่งหน้า */
+            .step-box, .img-wrapper, .alert-box { page-break-inside: avoid; break-inside: avoid; }
+            h2, h3 { page-break-after: avoid; break-after: avoid; }
+            .no-print { display: none !important; }
+            .watermark-bg { display: block !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print" style="margin-bottom:20px; background:#fef08a; padding:15px; border-radius:10px; text-align:center; width: 210mm; color:#854d0e; font-size:15px; font-weight:600; border: 2px dashed #eab308;">
+        <i class="fas fa-print"></i> คำแนะนำก่อนพิมพ์: กด <b>Ctrl + P</b> เลือก "Save as PDF" และอย่าลืมติ๊กเปิด "Background graphics"
+    </div>
+
+    <!-- ลายน้ำ (จะแสดงทุกหน้าตอนปริ้นต์) -->
+    <img src="https://agrxvmhxlfwmlxnmotpn.supabase.co/storage/v1/object/public/logo/logo.png" class="watermark-bg" crossorigin="anonymous">
+
+    <div class="document-container">
+
+        <!-- ============================================== -->
+        <!-- หน้าปก (Cover Page) -->
+        <!-- ============================================== -->
+        <div class="cover-page">
+            <img src="https://agrxvmhxlfwmlxnmotpn.supabase.co/storage/v1/object/public/logo/logo.png" class="cover-logo" crossorigin="anonymous">
+            <h1 style="color:#1e3a5f;">คู่มือการใช้งานระบบ</h1>
+            <h1 style="color:#3b82f6; font-size:42px; margin-top:10px; margin-bottom:20px;">รายงานการสอนออนไลน์</h1>
+            <p style="font-size: 20px; color: #475569; font-weight: 500;">(Teaching Report Management System)</p>
+            <div style="width: 50px; height: 5px; background: #3b82f6; margin: 30px auto;"></div>
+            <h3 style="font-size: 22px; color: #0f172a;">วิทยาลัยชุมชนสมุทรสาคร</h3>
+            
+            <div style="margin-top: auto; color: #64748b; font-size: 15px;">
+                <p><strong>ฉบับสมบูรณ์ (Complete Guide)</strong></p>
+                <p>จัดทำโดย: งานเทคโนโลยีสารสนเทศ</p>
+                <p>ปรับปรุงล่าสุด: มิถุนายน 2567</p>
+            </div>
+        </div>
+
+        <!-- ============================================== -->
+        <!-- ปกใน ส่วนที่ 1 (User Section Divider) -->
+        <!-- ============================================== -->
+        <div class="page-break"></div>
+        <div class="inner-cover">
+            <i class="fas fa-chalkboard-teacher"></i>
+            <h1>ส่วนที่ 1 : สำหรับผู้ใช้งานทั่วไป</h1>
+            <p>(User / อาจารย์ผู้สอน)</p>
+        </div>
+
+        <!-- เริ่มเนื้อหาหน้า 1 -->
+        <div class="page-content">
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h2><i class="fas fa-shield-check"></i> บทที่ 1 : การเข้าสู่ระบบและความปลอดภัย</h2>
+            <p>ระบบรายงานการสอนถูกออกแบบมาโดยคำนึงถึงความปลอดภัยของข้อมูลอาจารย์เป็นหลัก จึงมีการใช้ระบบยืนยันตัวตน 2 ขั้นตอน (2FA) และระบบควบคุมสิทธิ์ผู้ใช้งาน</p>
+
+            <h3><i class="fas fa-user-plus"></i> 1.1 การลงทะเบียนสำหรับผู้ใช้งานครั้งแรก</h3>
+            <div class="step-box">
+                <p>อาจารย์ที่ได้รับมอบหมายตารางสอนแล้ว จะต้องทำการสร้างบัญชีผู้ใช้เพื่อเข้าใช้งานระบบ</p>
+                <ol>
+                    <li>เข้าสู่หน้าเว็บไซต์ และคลิกที่ลิงก์ <b>"อาจารย์เข้าใช้งานครั้งแรก? ลงทะเบียนที่นี่"</b></li>
+                    <li>ในช่องแรก ให้คลิก Dropdown เพื่อ <span class="highlight">เลือกชื่อ-นามสกุลของท่าน</span> (รายชื่อจะถูกดึงมาจากตารางสอนที่งานวิชาการจัดเตรียมไว้)</li>
+                    <li>กรอกอีเมลที่จะใช้เป็น Username และตั้งรหัสผ่าน (อย่างน้อย 6 ตัวอักษร)</li>
+                    <li>คลิกปุ่ม <span class="btn-mock">สร้างบัญชีผู้ใช้</span> ระบบจะพาท่านเข้าสู่หน้าจอถัดไป</li>
+                </ol>
+            </div>
+            <div class="img-wrapper">
+                <img src="images/01-register.png" class="manual-img" alt="หน้าจอลงทะเบียน">
+                <div class="img-caption">รูปที่ 1.1 : หน้าจอการลงทะเบียนเข้าใช้งานครั้งแรก</div>
+            </div>
+
+            <div class="alert-box alert-warning">
+                <i class="fas fa-exclamation-triangle"></i>
+                <div>
+                    <strong>ไม่พบชื่อในระบบ?</strong> หากท่านค้นหาชื่อตนเองไม่พบในช่อง Dropdown แสดงว่ายังไม่มีการนำเข้าตารางสอนของท่าน กรุณาติดต่อ "ฝ่ายงานวิชาการ" เพื่อเพิ่มข้อมูลเข้าสู่ระบบ
+                </div>
+            </div>
+
+            <!-- เริ่มเนื้อหาหน้า 2 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h3><i class="fas fa-mobile-alt"></i> 1.2 การตั้งค่าความปลอดภัย 2 ขั้นตอน (2FA)</h3>
+            <div class="step-box">
+                <p>เมื่อเข้าสู่ระบบสำเร็จในครั้งแรก ระบบจะบังคับให้ตั้งค่า 2FA ทันที เพื่อป้องกันการถูกแฮ็กบัญชี</p>
+                <ol>
+                    <li>ดาวน์โหลดแอปพลิเคชัน <b>Google Authenticator</b> หรือ <b>Authy</b> ลงในสมาร์ทโฟนของท่าน</li>
+                    <li>เปิดแอปพลิเคชัน เลือกเมนู "สแกนคิวอาร์โค้ด (Scan a QR code)"</li>
+                    <li>นำกล้องสมาร์ทโฟนมา <b>สแกน QR Code</b> ที่แสดงบนหน้าจอคอมพิวเตอร์</li>
+                    <li>แอปพลิเคชันจะสร้าง <span class="highlight">รหัส 6 หลัก (เปลี่ยนใหม่ทุก 30 วินาที)</span> ให้นำรหัสนั้นมากรอกในช่องว่าง</li>
+                    <li>คลิกปุ่มยืนยัน หลังจากนั้นเมื่อท่านล็อกอินในครั้งถัดไป ระบบจะถามหารหัส 6 หลักนี้เสมอ</li>
+                </ol>
+            </div>
+            <div class="img-wrapper">
+                <img src="images/02-2FA.png" class="manual-img" alt="การตั้งค่า 2FA">
+                <div class="img-caption">รูปที่ 1.2 : หน้าจอการตั้งค่าและสแกน 2FA</div>
+            </div>
+
+            <!-- เริ่มเนื้อหาหน้า 3 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h3><i class="fas fa-key"></i> 1.3 ลืมรหัสผ่าน และการเปลี่ยนรหัสผ่าน</h3>
+            <div class="step-box">
+                <ul>
+                    <li><b>กรณีลืมรหัสผ่าน:</b> ที่หน้าล็อกอิน ให้คลิก "ลืมรหัสผ่าน?" จากนั้นกรอกอีเมลของท่าน ระบบจะทำการส่งอีเมลแจ้งเตือน ให้ท่านเปิดอีเมลและคลิกที่ลิงก์เพื่อตั้งรหัสผ่านใหม่</li>
+                    <li><b>กรณีต้องการเปลี่ยนรหัสผ่าน:</b> เมื่ออยู่ในระบบ ให้คลิกเมนู <span class="btn-mock" style="background:#f1c40f; color:#000;"><i class="fas fa-key"></i> รหัสผ่าน</span> ที่แถบเมนูด้านซ้าย (ใต้ชื่อของท่าน) และทำการตั้งรหัสผ่านใหม่ได้ทันที</li>
+                </ul>
+            </div>
+            <div class="img-wrapper">
+                <img src="images/08-forget.png" class="manual-img" alt="การเปลี่ยนรหัสผ่าน">
+                <div class="img-caption">รูปที่ 1.3 : ลืมรหัสผ่าน และการเปลี่ยนรหัสผ่าน</div>
+            </div>
+
+            <!-- เริ่มเนื้อหาหน้า 4 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h2><i class="fas fa-chalkboard-teacher"></i> บทที่ 2 : การบันทึกและจัดการรายงาน</h2>
+            
+            <h3><i class="fas fa-home"></i> 2.1 หน้าจอภาพรวม (Dashboard)</h3>
+            <p>เมื่อเข้าสู่ระบบ ท่านจะพบกับหน้าสรุปข้อมูล (Dashboard) ซึ่งจะแสดง <b>จำนวนวิชาที่ท่านสอน</b>, <b>จำนวนครั้งที่ส่งรายงานแล้ว</b>, <b>จำนวนที่ยังค้างส่ง</b> และ <b>เปอร์เซ็นต์ความคืบหน้ารวม</b> เพื่อให้ท่านติดตามภาระงานได้อย่างแม่นยำ</p>
+            <div class="img-wrapper">
+                <img src="images/11-Includes dashboard.png" class="manual-img" alt="หน้าจอ Dashboard">
+                <div class="img-caption">รูปที่ 2.1 : หน้าจอภาพรวม (Dashboard)</div>
+            </div>
+
+            <!-- เริ่มเนื้อหาหน้า 5 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h3><i class="fas fa-book"></i> 2.2 การเข้าถึงรายวิชาและการเลือกครั้งที่สอน</h3>
+            <div class="step-box">
+                <ol>
+                    <li>คลิกเมนู <b>"รายวิชาของฉัน"</b> ที่แถบเมนูด้านซ้าย</li>
+                    <li>ระบบจะแสดงการ์ดรายวิชาทั้งหมดที่ท่านรับผิดชอบ (แบ่งตามกลุ่มเรียน)</li>
+                    <li>ในการ์ดแต่ละวิชา จะมีปุ่มตัวเลข <span class="highlight">1 ถึง 15 (แทนการสอน 15 สัปดาห์)</span></li>
+                    <li>คลิกที่หมายเลขสัปดาห์ที่ต้องการ เพื่อเข้าสู่หน้าต่างบันทึกรายงาน</li>
+                    <li><i>(หมายเหตุ: สัปดาห์ที่มีการบันทึกรายงานแล้ว ปุ่มจะเปลี่ยนเป็นสีเขียว พร้อมแสดงวันที่สอน)</i></li>
+                </ol>
+            </div>
+            <div class="img-wrapper">
+                <img src="images/03-My course.png" class="manual-img" alt="หน้าจอรายวิชาของฉัน">
+                <div class="img-caption">รูปที่ 2.2 : หน้าจอแสดงรายวิชาที่รับผิดชอบ และปุ่มบันทึกรายงาน 15 ครั้ง</div>
+            </div>
+
+            <!-- เริ่มเนื้อหาหน้า 6 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h3><i class="fas fa-edit"></i> 2.3 การกรอกและบันทึกรายงานการสอน</h3>
+            <div class="step-box">
+                <p>เมื่อคลิกเลือกสัปดาห์ จะปรากฏหน้าต่างสำหรับกรอกข้อมูลการสอน โปรดกรอกข้อมูลให้ครบถ้วน:</p>
+                <ol>
+                    <li><b>การสอนชดเชย:</b> หากเป็นการสอนชดเชย ให้ติ๊กถูกที่ช่อง "☑ เป็นการรายงาน การสอนชดเชย"</li>
+                    <li><b>ข้อมูลพื้นฐาน:</b> เลือกวันที่สอน, เวลาเริ่ม-เลิกเรียน และระบุจำนวนนักศึกษาที่เข้าเรียน</li>
+                    <li><b>เนื้อหาการสอน:</b> ระบุหัวข้อที่สอน, วิธีการสอน (เช่น บรรยาย, ปฏิบัติ) และสรุปเนื้อหาพอสังเขป</li>
+                    <li><b>ปัญหาและแนวทางแก้ไข:</b> หากพบปัญหาในการจัดการเรียนการสอน ให้บันทึกไว้ในส่วนนี้</li>
+                    <li><b>อัปโหลดภาพประกอบ:</b> คลิกที่กรอบเพื่ออัปโหลดภาพการสอน <span class="highlight">(รองรับ JPG/PNG ขนาดไม่เกิน 2MB/รูป อัปโหลดได้ 2 รูป)</span></li>
+                    <li>ติ๊กช่องยืนยันความถูกต้องของกลุ่มเรียน และกดปุ่ม <span class="btn-mock">บันทึกและสร้าง PDF</span></li>
+                </ol>
+            </div>
+            <div class="img-wrapper">
+                <img src="images/04-Teaching report details.png" class="manual-img" alt="แบบฟอร์มรายงาน">
+                <div class="img-caption">รูปที่ 2.3.1 : หน้าต่างฟอร์มบันทึกรายงานการสอนและอัปโหลดรูปภาพ</div>
+            </div>
+
+            <!-- เริ่มเนื้อหาหน้า 7 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <div class="img-wrapper">
+                <img src="images/12-teaching report.jpg" class="manual-img" style="max-height: 700px;" alt="ตัวอย่างเอกสารรายงาน PDF">
+                <div class="img-caption">รูปที่ 2.3.2 : ตัวอย่างไฟล์ PDF รายงานการสอนที่ระบบสร้างขึ้น</div>
+            </div>
+
+            <!-- เริ่มเนื้อหาหน้า 8 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h3><i class="fas fa-file-alt"></i> 2.4 การตรวจสอบประวัติและการดาวน์โหลด PDF</h3>
+            <div class="step-box">
+                <p>รายงานทุกฉบับที่บันทึกแล้ว จะถูกจัดเก็บไว้ในระบบอย่างถาวร ท่านสามารถเรียกดูหรือแก้ไขได้ตลอดเวลา</p>
+                <ul>
+                    <li>คลิกเมนู <b>"รายงานของฉัน"</b> ที่แถบเมนูด้านซ้าย จะพบตารางประวัติรายงานทั้งหมด</li>
+                    <li>คลิกไอคอนรูป <i class="fas fa-eye" style="color:#0ea5e9;"></i> (ดวงตา) เพื่อดูรายละเอียดฉบับเต็ม และดูรูปภาพขยายใหญ่</li>
+                    <li>หากต้องการนำไปปริ้นต์ส่งงานวิชาการ ให้คลิกปุ่ม <b>"ดาวน์โหลด PDF"</b></li>
+                    <li>ระบบจะสร้างไฟล์เอกสาร PDF จัดหน้ากระดาษ A4 ให้อัตโนมัติ พร้อมฝังลายน้ำโลโก้วิทยาลัยและข้อความหมายเหตุบังคับไว้อย่างสวยงาม</li>
+                </ul>
+            </div>
+            <div class="img-wrapper">
+                <img src="images/05-My teaching report details.png" class="manual-img" alt="ประวัติรายงาน">
+                <div class="img-caption">รูปที่ 2.4 : หน้าต่างแสดงรายละเอียดรายงานที่ส่งแล้ว พร้อมปุ่มดาวน์โหลดเอกสาร PDF</div>
+            </div>
+
+            <!-- เริ่มเนื้อหาหน้า 9 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h3><i class="fas fa-calendar-plus"></i> 2.5 การยื่นแบบขอสอนชดเชย</h3>
+            <div class="step-box">
+                <p>ในกรณีที่อาจารย์ไม่สามารถสอนในวันเวลาปกติได้ และต้องการทำเรื่องขอสอนชดเชยล่วงหน้า:</p>
+                <ol>
+                    <li>คลิกเมนู <b>"ขอสอนชดเชย"</b> และคลิกปุ่ม "สร้างคำขอใหม่"</li>
+                    <li>เลือกรายวิชา และระบุสาเหตุที่งดสอน (เช่น ไปราชการ, ป่วย, ติดภารกิจ)</li>
+                    <li>ระบุ <b>วันที่และเวลาปกติ (ที่งดสอน)</b> และระบุ <b>วันที่ เวลา และสถานที่ (ที่จะสอนชดเชยใหม่)</b></li>
+                    <li>กดบันทึก ระบบจะสร้างเอกสาร "แบบฟอร์มขอสอนชดเชย" เป็นไฟล์ PDF ให้ท่านนำไปปริ้นต์เพื่อเซ็นชื่อเสนอผู้อำนวยการอนุมัติตามระเบียบ</li>
+                </ol>
+            </div>
+            <div class="img-wrapper">
+                <img src="images/09-Make-up lesson request form.png" class="manual-img" alt="ฟอร์มการขอสอนชดเชย">
+                <div class="img-caption">รูปที่ 2.5.1 : การยื่นแบบขอสอนชดเชยในระบบ</div>
+            </div>
+
+            <!-- เริ่มเนื้อหาหน้า 10 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <div class="img-wrapper">
+                <img src="images/10-List of compensatory teaching requests.jpg" class="manual-img" style="max-height: 700px;" alt="ตัวอย่าง PDF ขอสอนชดเชย">
+                <div class="img-caption">รูปที่ 2.5.2 : ตัวอย่างไฟล์ PDF ฟอร์มการขอสอนชดเชยที่พร้อมสั่งพิมพ์</div>
+            </div>
+
+        </div> <!-- End User Page Content -->
+
+        <!-- ============================================== -->
+        <!-- ปกใน ส่วนที่ 2 (Admin Section Divider) -->
+        <!-- ============================================== -->
+        <div class="page-break"></div>
+        <div class="inner-cover" style="background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%); border-top: 15px solid #d4af37;">
+            <i class="fas fa-cogs" style="color: #f1c40f;"></i>
+            <h1 style="border-bottom-color: #f1c40f;">ส่วนที่ 2 : สำหรับผู้ดูแลระบบ</h1>
+            <p>(Admin / งานวิชาการ)</p>
+        </div>
+
+        <div class="page-content">
+            
+            <!-- เริ่มเนื้อหา Admin หน้า 1 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h2><i class="fas fa-user-shield"></i> บทที่ 3 : การบริหารจัดการระบบหลังบ้าน</h2>
+            
+            <div class="alert-box alert-info">
+                <i class="fas fa-info-circle"></i>
+                <div>
+                    เมนู <strong>"บริหารจัดการระบบ"</strong> จะปรากฏให้เห็นและเข้าถึงได้เฉพาะผู้ใช้งานที่ได้รับการกำหนดสิทธิ์ (Role) เป็น <b>"งานวิชาการ"</b> เท่านั้น
+                </div>
+            </div>
+
+            <h3><i class="fas fa-chart-line"></i> 3.1 การติดตามความคืบหน้าของอาจารย์</h3>
+            <p>ที่หน้าบริหารจัดการ แอดมินจะเห็นตารางแสดงรายชื่ออาจารย์และรายวิชาทั้งหมดในระบบ โดยมีแถบ Progress Bar (ความคืบหน้า) แสดงให้เห็นว่าอาจารย์แต่ละท่านส่งรายงานไปแล้วกี่ครั้ง หากต้องการดูเอกสารของอาจารย์ท่านใด สามารถคลิกปุ่ม <b>"รายงาน"</b> ด้านหลังชื่อ เพื่อดูรายละเอียดและดาวน์โหลด PDF ออกมาตรวจได้ทันที</p>
+            <div class="img-wrapper">
+                <img src="images/13-Follow the progress.png" class="manual-img" alt="การติดตามความคืบหน้า">
+                <div class="img-caption">รูปที่ 3.1 : หน้าจอการติดตามความคืบหน้าของอาจารย์แบบ Real-time</div>
+            </div>
+
+            <!-- เริ่มเนื้อหา Admin หน้า 2 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h3><i class="fas fa-file-csv"></i> 3.2 การนำเข้าตารางสอนด้วยไฟล์ CSV (Import)</h3>
+            <div class="step-box">
+                <p>เพื่อลดภาระการพิมพ์ข้อมูลทีละวิชา แอดมินสามารถนำเข้าตารางสอนของทั้งวิทยาลัยได้ในคลิกเดียว:</p>
+                <ol>
+                    <li>คลิกปุ่ม <span class="btn-mock" style="background:#f59e0b;">นำเข้าด้วย CSV</span></li>
+                    <li>คลิก <b>"ดาวน์โหลดไฟล์ต้นแบบ (.csv)"</b> เพื่อนำแบบฟอร์มไปเปิดในโปรแกรม Microsoft Excel</li>
+                    <li>กรอกข้อมูลรายวิชาให้ครบทั้ง 10 คอลัมน์ (ห้ามแก้ไขหัวตารางเด็ดขาด)</li>
+                    <li>กด Save As ใน Excel โดยเลือกประเภทไฟล์เป็น <span class="highlight">CSV UTF-8 (Comma delimited) (*.csv)</span></li>
+                    <li>นำไฟล์ที่บันทึก กลับมาอัปโหลดเข้าระบบ ข้อมูลทั้งหมดจะถูกจัดเข้าฐานข้อมูลทันที</li>
+                </ol>
+            </div>
+            <div class="img-wrapper">
+                <img src="images/06-import data.png" class="manual-img" alt="การนำเข้า CSV">
+                <div class="img-caption">รูปที่ 3.2 : หน้าต่างอัปโหลดและนำเข้าข้อมูลรายวิชาผ่านไฟล์ CSV</div>
+            </div>
+
+            <!-- เริ่มเนื้อหา Admin หน้า 3 -->
+            <div class="page-break"></div>
+            <div class="page-spacer"></div>
+
+            <h3><i class="fas fa-users-cog"></i> 3.3 การบริหารจัดการผู้ใช้งานระบบ (User Management)</h3>
+            <div class="step-box">
+                <p>แอดมินมีอำนาจในการจัดการบัญชีผู้ใช้งานของอาจารย์ทุกท่าน ผ่านปุ่ม <b>"จัดการผู้ใช้งานระบบ"</b> โดยสามารถทำสิ่งต่างๆ ได้ดังนี้:</p>
+                <ul>
+                    <li><strong>เปลี่ยนสิทธิ์การใช้งาน (Role):</strong> สามารถปรับเปลี่ยนสิทธิ์ระหว่าง "อาจารย์" และ "งานวิชาการ" ได้ทันทีผ่าน Dropdown</li>
+                    <li><strong>ช่วยรีเซ็ตรหัสผ่าน (Reset Password):</strong> หากอาจารย์ลืมรหัสผ่าน แอดมินสามารถคลิกปุ่ม "รีเซ็ต" ระบบจะทำการส่งอีเมลพร้อมลิงก์ตั้งรหัสผ่านใหม่ไปยังอีเมลของอาจารย์ท่านนั้นทันที</li>
+                    <li><strong>ระงับการใช้งาน (Ban/Delete User):</strong> หากอาจารย์พ้นสภาพการปฏิบัติงาน แอดมินสามารถคลิก "ลบผู้ใช้" เพื่อเพิกถอนสิทธิ์ ไม่ให้อาจารย์ท่านนั้นสามารถล็อกอินเข้าสู่ระบบได้อีกต่อไป</li>
+                    <li><strong>สร้างไอดีใหม่แบบ Manual:</strong> แอดมินสามารถใช้ฟังก์ชัน "สร้างไอดีใหม่" เพื่อสร้างบัญชีและตั้งรหัสผ่านชั่วคราวให้อาจารย์ล่วงหน้าได้ (เมื่ออาจารย์นำไปล็อกอินครั้งแรก ระบบจะบังคับให้อาจารย์ตั้งรหัสผ่านส่วนตัวใหม่ทันทีเพื่อความปลอดภัย)</li>
+                </ul>
+            </div>
+            <div class="img-wrapper">
+                <img src="images/07-User Management.png" class="manual-img" alt="ระบบจัดการผู้ใช้">
+                <div class="img-caption">รูปที่ 3.3 : หน้าจอเครื่องมือการบริหารจัดการผู้ใช้งานสำหรับแอดมิน</div>
+            </div>
+
+            <div style="margin-top: 50px; text-align: center; color: #94a3b8; font-size: 14px; border-top: 1px solid #e2e8f0; padding-top: 20px;">
+                
+                <p>ออกแบบและพัฒนาโดย งานเทคโนโลยีสารสนเทศ วิทยาลัยชุมชนสมุทรสาคร (SMKCC)</p>
+            </div>
+
+        </div> <!-- End Admin Page Content -->
+    </div> <!-- End Document Container -->
+
+</body>
+</html>

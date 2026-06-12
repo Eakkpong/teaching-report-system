@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Infographic - ระบบรายงานการสอน</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* =======================================================
+           1. ตั้งค่าพื้นฐานและการล็อคขนาด A4 (ฉบับสมบูรณ์)
+           ======================================================= */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            background: #cbd5e1; 
+            font-family: 'Sarabun', sans-serif; 
+            display: flex; justify-content: center; padding: 20px; 
+            -webkit-print-color-adjust: exact !important; 
+            print-color-adjust: exact !important; 
+        }
+
+        .a4-page {
+            width: 210mm;
+            height: 297mm; /* ล็อคความสูง A4 เป๊ะๆ */
+            background: #f8fafc;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+            position: relative;
+            display: flex; flex-direction: column;
+            overflow: hidden;
+        }
+
+        .watermark {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 500px; opacity: 0.03; pointer-events: none; z-index: 1;
+        }
+
+        /* =======================================================
+           2. ส่วนหัว (Grand Header)
+           ======================================================= */
+        .grand-header {
+            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+            color: white; padding: 30px 40px; 
+            display: flex; align-items: center; gap: 20px;
+            border-bottom: 6px solid #d4af37; 
+            position: relative; z-index: 2;
+        }
+        .header-logo {
+            width: 90px; height: 90px;
+            background: #fff; border-radius: 50%; padding: 5px;
+            box-shadow: 0 0 20px rgba(212, 175, 55, 0.4);
+        }
+        .header-title h1 {
+            font-size: 32px; font-weight: 800; color: #f1c40f; 
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.5); margin-bottom: 2px;
+        }
+        .header-title h2 { font-size: 18px; font-weight: 500; color: #ecf0f1; letter-spacing: 0.5px; }
+        
+        .status-badge {
+            position: absolute; top: 35px; right: 35px;
+            background: rgba(255,255,255,0.15); border: 1px solid #d4af37;
+            padding: 8px 18px; border-radius: 30px;
+            font-size: 14px; font-weight: 600; color: #f1c40f;
+            backdrop-filter: blur(5px);
+        }
+
+        /* =======================================================
+           3. โครงสร้างเนื้อหา (Auto Flexbox)
+           ======================================================= */
+        .content-wrap {
+            padding: 25px 35px; 
+            flex: 1;
+            display: flex; flex-direction: column;
+            justify-content: space-between; /* ดันเนื้อหาให้กระจายเต็มหน้ากระดาษพอดี */
+            z-index: 2;
+        }
+
+        /* =======================================================
+           4. ส่วนตารางต่างๆ (Premium Tables)
+           ======================================================= */
+        .premium-table {
+            background: #ffffff; border-radius: 12px;
+            overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            border: 1px solid #e2e8f0;
+        }
+        
+        .table-head {
+            padding: 12px 18px; 
+            font-size: 16px; font-weight: 700; color: white;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .bg-navy { background: linear-gradient(90deg, #1e3a5f, #3a608c); }
+        .bg-gold { background: linear-gradient(90deg, #b8860b, #d4af37); }
+        .bg-emerald { background: linear-gradient(90deg, #1d8348, #27ae60); }
+        .bg-purple { background: linear-gradient(90deg, #6a1b9a, #8e44ad); }
+
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 14px 18px; border-bottom: 1px solid #f1f5f9; border-right: 1px solid #f1f5f9; vertical-align: middle; }
+        td:last-child { border-right: none; }
+        tr:last-child td { border-bottom: none; }
+        tr:nth-child(even) { background-color: #f8fafc; }
+
+        .icon-col { width: 75px; text-align: center; } 
+        .icon-box {
+            width: 50px; height: 50px; border-radius: 12px; 
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; color: white; margin: 0 auto;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+        .text-col { font-size: 14px; color: #475569; line-height: 1.4; }
+        .text-col strong { font-size: 16px; color: #1e293b; display: block; margin-bottom: 3px; }
+
+        .i-blue { background: linear-gradient(135deg, #3b82f6, #2563eb); }
+        .i-green { background: linear-gradient(135deg, #10b981, #059669); }
+        .i-red { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        .i-orange { background: linear-gradient(135deg, #f59e0b, #d97706); }
+
+        /* แบ่ง 2 คอลัมน์ */
+        .split-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .tech-icon { font-size: 32px; text-shadow: 2px 2px 4px rgba(0,0,0,0.1); }
+        
+        /* แผนผังการทำงาน (Workflow) */
+        .workflow {
+            display: flex; justify-content: space-around; align-items: center;
+            padding: 18px; background: #f8fafc; 
+        }
+        .node { text-align: center; }
+        .node i { font-size: 30px; color: #1e3a5f; margin-bottom: 8px; }
+        .node h4 { font-size: 15px; color: #1e293b; }
+        .node p { font-size: 12px; color: #64748b; }
+        .arrow { font-size: 18px; color: #94a3b8; }
+
+        /* 🌟 ส่วนที่เพิ่มมาใหม่: บทบาทผู้ใช้งาน (User Roles) */
+        .role-card {
+            background: #fff; border: 1px solid #e2e8f0; border-radius: 12px;
+            padding: 15px 20px; display: flex; align-items: center; gap: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+        }
+
+        /* 🌟 คำคมวิสัยทัศน์ (Vision Quote) เติมเต็มที่ว่าง */
+        .vision-quote {
+            text-align: center; font-size: 16px; font-weight: 600; color: #2c3e50;
+            font-style: italic; margin-top: 5px;
+        }
+        .vision-quote i { color: #d4af37; margin: 0 8px; font-size: 14px; }
+
+        /* =======================================================
+           6. ส่วนท้าย (Footer)
+           ======================================================= */
+        .footer {
+            background: #1e293b; color: #94a3b8;
+            text-align: center; padding: 12px; font-size: 13px;
+            z-index: 2;
+        }
+
+        /* =======================================================
+           ตั้งค่า Print Media
+           ======================================================= */
+        @media print {
+            @page { size: A4 portrait; margin: 0; }
+            body { padding: 0; background: white; }
+            .a4-page { box-shadow: none; width: 210mm; height: 297mm; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="a4-page">
+    <img src="https://agrxvmhxlfwmlxnmotpn.supabase.co/storage/v1/object/public/logo/logo.png" class="watermark" crossorigin="anonymous">
+
+    <div class="grand-header">
+        <img src="https://agrxvmhxlfwmlxnmotpn.supabase.co/storage/v1/object/public/logo/logo.png" class="header-logo" crossorigin="anonymous">
+        <div class="header-title">
+            <h1>ระบบรายงานการสอนออนไลน์</h1>
+            <h2>(Teaching Report Management System) - วิทยาลัยชุมชนสมุทรสาคร</h2>
+        </div>
+        <div class="status-badge"><i class="fas fa-satellite-dish"></i> Online & Secure</div>
+    </div>
+
+    <div class="content-wrap">
+        
+        <div class="premium-table">
+            <div class="table-head bg-navy"><i class="fas fa-star"></i> คุณสมบัติเด่นของระบบ (Core Features)</div>
+            <table>
+                <tr>
+                    <td class="icon-col"><div class="icon-box i-blue"><i class="fas fa-mobile-alt"></i></div></td>
+                    <td class="text-col">
+                        <strong>Responsive & Cross-Platform</strong>
+                        รองรับทุกหน้าจอ ใช้งานลื่นไหลทุกอุปกรณ์ (สมาร์ทโฟน, แท็บเล็ต, PC) เมนูจัดระเบียบอัตโนมัติ
+                    </td>
+                    <td class="icon-col"><div class="icon-box i-green"><i class="fas fa-shield-alt"></i></div></td>
+                    <td class="text-col">
+                        <strong>2FA Security Protection</strong>
+                        ยกระดับความปลอดภัยสูงสุดด้วยการยืนยันตัวตน 2 ขั้นตอน ผ่านแอปมือถือ เพื่อปกป้องข้อมูล
+                    </td>
+                </tr>
+                <tr>
+                    <td class="icon-col"><div class="icon-box i-red"><i class="fas fa-file-pdf"></i></div></td>
+                    <td class="text-col">
+                        <strong>Automated PDF Engine</strong>
+                        เครื่องมือจัดหน้าเอกสารอัตโนมัติ พร้อมลายน้ำและภาพประกอบ ออกมาเป็น PDF ได้ทันที
+                    </td>
+                    <td class="icon-col"><div class="icon-box i-orange"><i class="fas fa-cogs"></i></div></td>
+                    <td class="text-col">
+                        <strong>Admin & CSV Management</strong>
+                        ระบบหลังบ้านเพื่อจัดการสิทธิ์ผู้ใช้ และนำเข้าตารางสอนจำนวนมากด้วยไฟล์ CSV ในคลิกเดียว
+                    </td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="split-grid">
+            <div class="premium-table">
+                <div class="table-head bg-gold"><i class="fas fa-laptop-code"></i> เทคโนโลยีส่วนหน้า (Frontend)</div>
+                <table>
+                    <tr>
+                        <td width="60" align="center"><i class="fab fa-html5 tech-icon" style="color:#e34f26;"></i></td>
+                        <td class="text-col"><strong>HTML5 & CSS3</strong> โครงสร้างมาตรฐาน น้ำหนักเบา</td>
+                    </tr>
+                    <tr>
+                        <td align="center"><i class="fab fa-js tech-icon" style="color:#eab308;"></i></td>
+                        <td class="text-col"><strong>Vanilla JavaScript</strong> ประมวลผลฉับไว ไร้ Framework</td>
+                    </tr>
+                    <tr>
+                        <td align="center"><i class="fas fa-print tech-icon" style="color:#3b82f6;"></i></td>
+                        <td class="text-col"><strong>jsPDF & html2canvas</strong> ไลบรารีแปลงหน้าเว็บเป็น PDF</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="premium-table">
+                <div class="table-head bg-emerald"><i class="fas fa-database"></i> ฐานข้อมูล (BaaS)</div>
+                <table>
+                    <tr>
+                        <td width="60" align="center"><i class="fas fa-server tech-icon" style="color:#10b981;"></i></td>
+                        <td class="text-col"><strong>PostgreSQL Database</strong> จัดการฐานข้อมูลเชิงสัมพันธ์</td>
+                    </tr>
+                    <tr>
+                        <td align="center"><i class="fas fa-user-lock tech-icon" style="color:#8b5cf6;"></i></td>
+                        <td class="text-col"><strong>Supabase Auth & RLS</strong> บริหารสมาชิกและสิทธิ์ข้อมูล</td>
+                    </tr>
+                    <tr>
+                        <td align="center"><i class="fas fa-cloud-upload-alt tech-icon" style="color:#0ea5e9;"></i></td>
+                        <td class="text-col"><strong>Supabase Storage</strong> คลาวด์จัดเก็บไฟล์ภาพความเร็วสูง</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        <div class="split-grid">
+            <div class="role-card" style="border-left: 5px solid #3b82f6;">
+                <div class="icon-box i-blue"><i class="fas fa-chalkboard-teacher"></i></div>
+                <div>
+                    <h4 style="font-size: 16px; color: #1e293b; margin-bottom: 2px;">สิทธิ์: อาจารย์ผู้สอน</h4>
+                    <p style="font-size: 13px; color: #64748b;">บันทึกรายงานประจำสัปดาห์, อัปโหลดภาพประกอบ, ขอสอนชดเชย และดาวน์โหลดเอกสาร PDF</p>
+                </div>
+            </div>
+            <div class="role-card" style="border-left: 5px solid #f59e0b;">
+                <div class="icon-box i-orange"><i class="fas fa-crown"></i></div>
+                <div>
+                    <h4 style="font-size: 16px; color: #1e293b; margin-bottom: 2px;">สิทธิ์: งานวิชาการ (Admin)</h4>
+                    <p style="font-size: 13px; color: #64748b;">ดูภาพรวมความคืบหน้า, รีเซ็ตรหัสผ่าน, ระงับสิทธิ์ผู้ใช้ และนำเข้าตารางสอนด้วยไฟล์ CSV</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="premium-table">
+            <div class="table-head bg-purple"><i class="fas fa-project-diagram"></i> แผนผังจำลองการทำงานของระบบ (System Architecture Flow)</div>
+            <div class="workflow">
+                <div class="node"><i class="fas fa-user-tie"></i><h4>ผู้ใช้งาน</h4><p>ล็อกอิน & 2FA</p></div>
+                <div class="arrow"><i class="fas fa-chevron-right"></i></div>
+                <div class="node"><i class="fas fa-desktop"></i><h4>Frontend UI</h4><p>รับคำสั่งบนหน้าเว็บ</p></div>
+                <div class="arrow"><i class="fas fa-chevron-right"></i></div>
+                <div class="node"><i class="fas fa-exchange-alt"></i><h4>Supabase API</h4><p>รับ-ส่งแบบ Realtime</p></div>
+                <div class="arrow"><i class="fas fa-chevron-right"></i></div>
+                <div class="node"><i class="fas fa-database" style="color:#27ae60;"></i><h4>Cloud DB</h4><p>บันทึกประมวลผล</p></div>
+            </div>
+        </div>
+
+        <div class="vision-quote">
+            <i class="fas fa-quote-left"></i> มุ่งมั่นพัฒนาระบบสารสนเทศ เพื่อยกระดับการศึกษา <i class="fas fa-quote-right"></i>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        ออกแบบและพัฒนาโดย งานเทคโนโลยีสารสนเทศ วิทยาลัยชุมชนสมุทรสาคร (SMKCC) | สงวนลิขสิทธิ์ &copy; 2026
+    </div>
+
+</div>
+
+</body>
+</html>
